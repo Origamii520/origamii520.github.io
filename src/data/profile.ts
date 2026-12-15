@@ -18,34 +18,104 @@ export const roles = [
   {
     id: "moz1",
     name: "Moz1",
-    title: c("相机适配与雷达接入", "Camera integration and lidar"),
+    title: c(
+      "多路视觉采集与雷达数据交付",
+      "Camera acquisition and lidar delivery",
+    ),
     desc: c(
-      "我为不同配置的 Moz1 适配多路相机，把采集端口与实际安装位置逐一对应。部署后，通过 ROS 2 检查每路画面的内容、尺寸和时间戳。",
-      "I adapted the camera software for different Moz1 configurations, matching each input to its physical position. After deployment I checked the content, dimensions and timestamps of each stream in ROS 2.",
+      "我把相机的物理位置、采集端口和 ROS 2 图像话题逐一对应。在 C++ 采集层查询 V4L2 能力，用连续有效帧筛选可用模式，让上层按约定的尺寸和时间戳接收图像。",
+      "I mapped each camera to a physical position, capture port and ROS 2 topic. In the C++ capture layer I combined V4L2 capability queries with consecutive-frame checks, keeping output dimensions independent of the native capture mode.",
     ),
     extra: c(
-      "补充激光雷达的开机启动流程，排查订阅端丢包，在导航运行环境中验证点云和 IMU 数据。",
-      "I added automatic startup for lidar, investigated dropped packets at the subscriber and checked point clouds and IMU data in the navigation runtime.",
+      "我也负责激光雷达随整机启动和数据接入。从设备发现、网口识别到点云分帧，逐层排查异常，再用导航团队的容器验证点云与 IMU 的到达间隔。",
+      "I worked on lidar discovery, network interface selection and point-cloud frame boundaries. I measured the arrival intervals of point clouds and IMU messages inside the navigation team's container.",
     ),
-    tools: ["Linux", "C++", "ROS 2", "LiDAR"],
+    tools: ["C++", "V4L2", "GMSL", "ROS 2", "LiDAR"],
     url: "https://www.spirit-ai.com/products",
   },
   {
     id: "moz2",
     name: "Moz2",
-    title: c("多传感器适配与实机部署", "Sensor integration and deployment"),
+    title: c(
+      "多传感器中间件与整机集成",
+      "Sensor middleware and robot integration",
+    ),
     desc: c(
-      "相机手动启动能出图，整机重启却会缺路。我对照 Linux 设备注册和服务启动日志，补上设备就绪检查，重启实机后逐路验证首帧。",
-      "I traced missing camera streams after a reboot by comparing Linux device registration with service startup. I added a readiness check before initialization and retested the feeds on hardware.",
+      "我将串口和控制器上报的超声数据接到同一套 ROS 2 接口，保留各探头的时间戳和有效性，提供单路距离与汇总消息。上层可以沿用同样的订阅方式切换硬件配置。",
+      "I unified serial and controller-reported ultrasonic readings behind a ROS 2 interface. Per-sensor distances and aggregate messages retain timestamps and validity flags, so consumers can keep the same subscriptions across configurations.",
     ),
     extra: c(
-      "把超声测距数据接入 ROS 2，适配双激光雷达与深度相机，分别验证传感器启停后能否恢复数据。",
-      "I connected ultrasonic range readings to ROS 2, adapted the sensor stack for dual lidar and a depth camera, and tested data recovery after restarting individual services.",
+      "围绕双激光雷达、深度相机和多路图像采集，我维护分机型配置，处理设备注册与服务启动的时序依赖。用整包部署到不同装配的机器人，按通道核对首帧、帧率及启停后的恢复情况。",
+      "I integrated dual lidar, depth and multi-camera streams across hardware variants. I addressed startup dependencies, deployed full builds and checked first frames, sustained rates and restart behavior per channel.",
     ),
-    tools: ["ROS 2", "RGB-D", "LiDAR", "Linux"],
+    tools: ["C++", "Linux", "ROS 2", "RGB-D", "IMU"],
     url: "https://www.spirit-ai.com/products#moz2",
   },
-];
+] as const;
+
+export const engineering = [
+  {
+    name: c("软硬件联调", "Hardware integration"),
+    title: c(
+      "从接线表到一帧可信的图像",
+      "From the wiring table to a verified frame",
+    ),
+    text: c(
+      "我和装配、板级驱动及供应商工程师确认设备端点，对照逐路遮挡结果校准镜头角色。遇到驱动接受参数却返回异常帧的情况，我加入试采和模式回退，再对照图像与相机参数的同源时间戳，排除通道错配。",
+      "I worked with assembly engineers, driver teams and vendors to reconcile device endpoints with lens-occlusion tests. When a driver accepted a mode but returned bad frames, I added trial capture and fallback, then paired images with camera metadata by source timestamp.",
+    ),
+    outcome: c(
+      "交付物 · 机型配置、采集模式选择与逐路验收方法",
+      "Delivered · Device profiles, mode selection and per-camera checks",
+    ),
+  },
+  {
+    name: c("中间件与接口", "Interfaces"),
+    title: c(
+      "让导航和应用读到一致的状态",
+      "Making robot state usable by applications",
+    ),
+    text: c(
+      "我把导航系统的 ROS 2 状态消息封装成 MCP 查询工具，与上游确认字段含义，为调用方整理状态映射和接口说明。通过隔离的 ROS 2 输入与真实 MCP 客户端逐项核对请求和返回值，验证从消息发布到工具调用的完整查询链路。",
+      "I exposed navigation state as an MCP tool, agreed on field semantics with the ROS 2 publisher and documented the mapping for client developers. I exercised the query with isolated ROS 2 input and a real MCP client, checking the returned values against the published state.",
+    ),
+    outcome: c(
+      "交付物 · 状态查询接口、调用示例与验证记录",
+      "Delivered · A status tool, client examples and verification notes",
+    ),
+  },
+  {
+    name: c("跨团队交付", "Field delivery"),
+    title: c(
+      "在使用方的环境里复现问题",
+      "Reproducing failures where the data is consumed",
+    ),
+    text: c(
+      "我对接导航、数采与外部合作方，处理设备接入、数据缺失和版本联调。一次雷达在宿主机出数、容器里却断续丢帧，我用同版镜像复现，结合接收缓冲丢包计数定位瓶颈，调整后逐帧核验有效点云。面向客户，我把超声接口整理成可直接复测的读取指南。",
+      "I support navigation, data collection and partner integrations. When lidar data arrived on the host but dropped inside a container, I reproduced it in the consumer’s image, traced receive-buffer drops and verified valid clouds after tuning. I also wrote a customer guide for reading ultrasonic data.",
+    ),
+    outcome: c(
+      "交付物 · 整包部署、订阅端复验与客户接入指南",
+      "Delivered · Deployment checks, subscriber validation and integration guides",
+    ),
+  },
+  {
+    name: c("部署与可靠性", "Reliability"),
+    title: c(
+      "让不同配置的机器人用同一套软件启动",
+      "One startup path across hardware variants",
+    ),
+    text: c(
+      "针对不同装配下网口与雷达的绑定差异，我通过设备响应和身份信息识别连接关系，把配置步骤接入软件包启动流程。我还排查升级中断后新旧配置程序争用的问题，为异常恢复补充回归用例，区分软件测试、设备启停与整机冷启动的验收范围。",
+      "I used sensor responses and device identity to match lidar units to network interfaces, then integrated configuration into package startup. I investigated contention between legacy and packaged setup after interrupted upgrades, added regression cases and separated software checks from device restarts and cold-boot validation.",
+    ),
+    outcome: c(
+      "交付物 · 设备发现、启动配置与异常恢复测试",
+      "Delivered · Device discovery, startup configuration and recovery tests",
+    ),
+  },
+] as const;
+
 export const education = [
   {
     mark: "lab",
@@ -70,11 +140,11 @@ export const education = [
   },
   {
     mark: "pku",
-    date: c("2027.09 · 拟入学", "Sep 2027 · Expected"),
+    date: c("2027.09 · 入学", "Starting Sep 2027"),
     name: c("北京大学", "Peking University"),
     note: c(
-      "软件与微电子学院 · 电子信息硕士，已接受推免拟录取通知。",
-      "I’ve accepted a provisional offer of admission by recommendation to the master’s program in Electronic Information, School of Software and Microelectronics.",
+      "软件与微电子学院 · 电子信息硕士，已接受推免录取通知。",
+      "I’ve accepted an offer of admission by recommendation to the master’s program in Electronic Information, School of Software and Microelectronics.",
     ),
   },
 ] as const;

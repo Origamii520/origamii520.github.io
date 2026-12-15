@@ -57,6 +57,10 @@ export function VideoDemo({
         >
           <img
             src={poster}
+            srcSet={
+              "/images/compact/" + id + ".webp 720w, " + poster + " 1280w"
+            }
+            sizes="(max-width: 760px) 90vw, (max-width: 1100px) 72vw, 810px"
             alt={(z ? "播放演示 · " : "Play demo · ") + title}
             width="1280"
             height="720"

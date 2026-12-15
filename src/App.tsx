@@ -12,6 +12,7 @@ import {
 import { profile } from "./data/profile";
 import type { Lang } from "./data/projects";
 import { Projects } from "./sections/Projects";
+import { NavigationLab } from "./sections/NavigationLab";
 import { Experience } from "./sections/Experience";
 import { Background } from "./sections/Background";
 import { Companion } from "./components/Companion";
@@ -21,6 +22,7 @@ const nav = [
   ["home", "首页", "Home"],
   ["experience", "经历", "Experience"],
   ["projects", "项目", "Projects"],
+  ["contributions", "建图实验室", "Map Lab"],
   ["research", "研究", "Research"],
   ["about", "关于", "About"],
   ["contact", "联系", "Contact"],
@@ -33,9 +35,49 @@ function initialLanguage(): Lang {
     return "zh";
   }
 }
-function timeTheme() {
-  const hour = new Date().getHours();
-  return hour >= 8 && hour < 20 ? "light" : "dark";
+function daylight(now = new Date()) {
+  const h = now.getHours();
+  const light = h >= 8 && h < 20;
+  const next = new Date(now);
+  // Calendar time also handles local DST changes during the night.
+  next.setHours(h < 8 ? 8 : light ? 20 : 32, 0, 0, 0);
+  return { theme: light ? "light" : "dark", next: +next };
+}
+
+function useDaylight() {
+  const [{ theme: initial, next }] = useState(() => daylight());
+  const [theme, setTheme] = useState(initial);
+  useEffect(() => {
+    let edge = next;
+    let timer: number;
+    const sync = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      const cycle = daylight(now);
+      // A manual override survives focus changes within this same interval.
+      if (edge !== cycle.next) setTheme(cycle.theme);
+      edge = cycle.next;
+      timer = window.setTimeout(sync, Math.max(1, edge - +now));
+    };
+    const resume = () => {
+      if (!document.hidden) sync();
+    };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) setTheme(daylight().theme);
+      sync();
+    };
+    sync();
+    window.addEventListener("pageshow", restored);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [next]);
+  return [theme, setTheme] as const;
 }
 
 function useSection() {
@@ -71,7 +113,7 @@ function useSection() {
 
 export default function App() {
   const [lang, setLang] = useState<Lang>(initialLanguage);
-  const [theme, setTheme] = useState(timeTheme);
+  const [theme, setTheme] = useDaylight();
   const [menu, setMenu] = useState(false);
   const [greeting, setGreeting] = useState(0);
   const { current, scrolled } = useSection();
@@ -96,9 +138,6 @@ export default function App() {
     }
   }, [dark, lang, theme, z]);
   useEffect(() => {
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setTheme(timeTheme());
-    };
     const close = () => setMenu(false);
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -118,7 +157,6 @@ export default function App() {
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
-    window.addEventListener("pageshow", onPageShow);
     const hash = location.hash.slice(1);
     if (hash)
       document.getElementById(hash)?.scrollIntoView({ behavior: "instant" });
@@ -127,7 +165,6 @@ export default function App() {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
-      window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
   return (
@@ -230,6 +267,8 @@ export default function App() {
                 >
                   <img
                     src="/images/xiuqi-portrait.webp"
+                    srcSet="/images/compact/xiuqi-portrait.webp 216w, /images/xiuqi-portrait.webp 360w"
+                    sizes="(max-width: 720px) 22vw, (max-width: 1100px) 110px, 150px"
                     alt={z ? "张修齐" : "Xiuqi Zhang"}
                     width="360"
                     height="545"
@@ -265,8 +304,8 @@ export default function App() {
                     href="#pku"
                     title={
                       z
-                        ? "北京大学 · 硕士推免拟录取，拟于 2027 年入学"
-                        : "Peking University · Provisional master’s admission, 2027"
+                        ? "北京大学 · 硕士推免录取，2027 年 9 月入学"
+                        : "Peking University · Admitted for September 2027"
                     }
                   >
                     {z ? "北京大学" : "Peking University"}
@@ -303,6 +342,7 @@ export default function App() {
         </section>
         <Experience lang={lang} />
         <Projects lang={lang} />
+        <NavigationLab lang={lang} />
         <Background lang={lang} />
       </main>
     </>

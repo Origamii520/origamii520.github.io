@@ -1,6 +1,6 @@
 # GitHub Pages deployment
 
-LIVE — verified 2026-10-29 (Asia/Shanghai).
+## First deployment on 2026-10-29
 
 - Website: https://origamii520.github.io/
 - Repository: https://github.com/Origamii520/origamii520.github.io
@@ -17,9 +17,12 @@ Edit src/data for content, src/components or src/sections for presentation, and 
 
 npm ci
 npm run lint
+npm run verify:grid
 npm run build
 npm run preview -- --port 4173
 node scripts/verify.mjs
+node scripts/verify-mapping.mjs
+node scripts/verify-personalization.mjs
 
 git add .
 git diff --cached --check
@@ -30,6 +33,8 @@ git push origin main
 Each push to main runs npm ci, lint and TypeScript/Vite build; the workflow uploads dist and deploys it with pages:write and id-token:write. Inspect GitHub Actions for the exact pushed commit. After success, run:
 
 node scripts/verify.mjs https://origamii520.github.io/
+node scripts/verify-mapping.mjs https://origamii520.github.io/
+node scripts/verify-personalization.mjs https://origamii520.github.io/
 
 ## Authentication on another machine
 
@@ -37,6 +42,6 @@ Install GitHub CLI, then gh auth login --hostname github.com --web --git-protoco
 
 ## Media and privacy
 
-Do not commit original videos, resumes or certificates. VIDEO_INVENTORY.md, PUBLISH_REVIEW.md and .local are intentionally ignored. The current 90-second video derivatives and real-frame posters were approved by the owner. Review privacy and copyright again for new/replacement media. Do not force-add ignored files or force-push repository history.
+Do not commit original videos, resumes or certificates. VIDEO_INVENTORY.md, PUBLISH_REVIEW.md and .local are intentionally ignored. The owner approved the four earlier 90-second derivatives and the complete compressed mapping film with narration and its supplied cover. Keep all numbered parts of this film together in `media/go2-map/`. The generated MP4 is ignored by Git. Review privacy and copyright again for new/replacement media. Do not force-add ignored files or force-push repository history.
 
 No paid hosting, custom domain, Git LFS, external video platform, database or backend is required. Keep package-lock.json tracked.

@@ -59,7 +59,7 @@ nav {
   filter: brightness(1.35);
 }
 nav {
-  gap: clamp(24px, 3.15vw, 52px);
+  gap: clamp(18px, 2.5vw, 45px);
 }
 nav a {
   font-size: 15px;
@@ -747,6 +747,27 @@ nav a:hover::after {
   }
   .hero .identity h1 em {
     font-size: 4.89vw;
+  }
+}
+@media (min-width: 861px) and (max-width: 1060px) {
+  nav {
+    gap: clamp(12px, 1.6vw, 17px);
+  }
+  nav a:lang(en) {
+    font-size: 13px;
+  }
+  .masthead.wrap {
+    width: 93%;
+  }
+  .toolbar {
+    gap: 2px;
+  }
+  .masthead .brand {
+    font-size: 19px;
+    gap: 6px;
+  }
+  .masthead .crane {
+    width: 32px;
   }
 }
 @media (max-width: 860px) {

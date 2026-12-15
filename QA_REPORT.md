@@ -40,9 +40,22 @@ The following checks apply to the redesigned site and supersede the correspondin
 
 - Chromium and WebKit each exercised 15 viewport widths from 320 to 1920 CSS pixels in Chinese and English. The tests cover navigation, the menu, clock-based themes, filters, case details, direct project links and all three illustrative map states.
 - The initial page requested no video. All four 90-second recordings decoded and advanced in both engines. Git content hashes match the existing authorized video files.
-- Portrait and six institutional marks decoded successfully. The Spirit AI switch changes the role description, model image and product link together. The PKU entry preserves provisional admission for September 2027.
+- Portrait and six institutional marks decoded successfully. The Spirit AI switch changes the role description, model image and product link together. The September 2027 entry has since been updated in the Map Lab release.
 - XQ was checked with pointer movement, simulated touch, keyboard rotation, drag, reset, pause and resume. Static poses were tested with reduced motion and simulated WebGL unavailability. A separate check covers the clock boundaries at 07:59, 08:00, 19:59, 20:00 and midnight.
 - The project gallery points to the author's merged code where available, including the public RobotTrack integration. The upstream model and the personal integration are credited separately. The grid is a browser demonstration with synthetic obstacles.
 - The site uses the existing public portrait and public Spirit AI product illustrations. Work summaries omit internal identifiers, unreleased measurements and private links. No company code, work screenshots or logs are included.
 
 Responsive checks simulate devices. They do not reproduce every physical phone, operating system or GPU. Browser video playback validates loading and decoding. It does not constitute a new frame-by-frame media review.
+
+## Robonix Map Lab · December 2026
+
+This revision replaces the three diagnostic examples with five interactive experiments. The owner updated the admission wording and September 2027 enrollment date. The experience section describes on-device robotics work, the two Moz platforms and four engineering cases. Personal work on the grid editor and Go2 integration is distinguished from the broader Robonix service.
+
+- Both Chromium and WebKit crossed 08:00 and 20:00 with the page open. The checks also simulate a suspended tab, a manual override and a reload.
+- Six model tests cover obstacles and corner cutting, beam occlusion, nine independent checkpoints, regional updates, graph connectivity and reversible grid changes.
+- Both engines completed all five exercises, including a rejected region selection, a failed save, a second scan, a blocked route, undo and redo. The tests cover touch, pointer, keyboard, animation controls and the reduced-motion path.
+- The complete mapping film is a compressed 1280 × 720 H.264 export with AAC narration. Both engines sought to all seven chapters, loaded both 43-cue WebVTT tracks and played through the final second. The first clip shows hardware, followed by simulator footage. Measurements in the film belong to the recorded runs. The browser exercises use a schematic office and simulated scans.
+- The two model images have responsive sources and embedded preview images. Repeated model selection reuses the loaded images. An intercepted request tested fallback to the existing full-size source.
+- Lighthouse on a local production preview measured 97 for mobile performance and 100 for desktop performance. Accessibility, best practices and SEO scored 100 on both runs. These simulated measurements vary by run and device. They do not predict a particular visitor's network or frame rate.
+
+The checks use automated browsers and emulated phone viewports. Original video sources, internal documents and local QA captures remain outside the published files.

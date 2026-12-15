@@ -64,6 +64,14 @@
   --rule: rgb(188 215 255/0.23);
   --sky: url("/images/night.webp");
 }
+@media (max-width: 720px) {
+  :root {
+    --sky: url("/images/compact/day.webp");
+  }
+  :root[data-theme="dark"] {
+    --sky: url("/images/compact/night.webp");
+  }
+}
 * {
   box-sizing: border-box;
 }

@@ -14,16 +14,18 @@ try {
   assert.doesNotMatch(await page.locator("#home").innerText(), /实习|intern/i);
   assert.match(
     await page.locator("#experience").innerText(),
-    /机器人软件实习生/,
+    /机器人软件 · 端侧系统与中间件/,
   );
+  assert.match(await page.locator("body").innerText(), /2027\.09 · 入学/);
+  assert.match(await page.locator("body").innerText(), /已接受推免录取通知/);
   const layouts = [];
   for (const lang of ["zh-CN", "en"]) {
     if (lang === "en")
       await page.getByRole("button", { name: /Switch to English/ }).click();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.doesNotMatch(
-      await page.locator("#home").innerText(),
-      /实习|intern/i,
+      await page.locator("body").innerText(),
+      /实习|\bintern(ship)?\b|拟录取|拟入学|provisional/i,
     );
     for (const width of [
       320, 360, 375, 390, 412, 540, 720, 721, 768, 860, 861, 1024, 1280, 1440,
@@ -80,19 +82,37 @@ try {
   await page.getByRole("button", { name: "Toggle color theme" }).click();
   assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
   await page.getByRole("button", { name: "Moz2", exact: true }).click();
-  await page.locator(".machine img").evaluate((i) => {
+  await page.locator(".visible-model img").evaluate((i) => {
     i.loading = "eager";
     return i.decode();
   });
-  assert.match(await page.locator(".machine img").getAttribute("src"), /moz2/);
+  assert.match(
+    await page.locator(".visible-model img").getAttribute("src"),
+    /moz2/,
+  );
   assert.match(
     await page.locator("#platform-story").innerText(),
     /camera streams/i,
   );
   await page.locator(".switch-machine").click();
-  assert.match(await page.locator(".machine img").getAttribute("src"), /moz1/);
-  await page.locator(".integration summary").click();
-  assert.match(await page.locator(".integration p").innerText(), /isolated/);
+  assert.match(
+    await page.locator(".visible-model img").getAttribute("src"),
+    /moz1/,
+  );
+  const topics = page.locator(".field-options button");
+  assert.equal(await topics.count(), 4);
+  const cases = new Set();
+  for (const item of await topics.all()) {
+    await item.click();
+    cases.add(await page.locator("#field-story").innerText());
+  }
+  assert.equal(cases.size, 4);
+  await topics.nth(1).click();
+  assert.match(await page.locator("#field-story").innerText(), /isolated/);
+  const sources = await page
+    .locator(".machine img")
+    .evaluateAll((images) => images.map((i) => i.currentSrc));
+  assert.ok(sources.every((src) => /moz[12]-(640|1080)\.webp$/.test(src)));
   for (const [i, id] of [
     "hero-go2",
     "hero-perception",
@@ -166,17 +186,14 @@ try {
   );
   assert.equal(await page.locator("html").getAttribute("lang"), "en");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  for (const [index, expected] of [
-    [0, "16 cells"],
-    [1, "Goal in known free space"],
-    [2, "Planning failed"],
-  ]) {
-    if (index) await page.locator(".note button").nth(index).click();
-    await page.locator(".map-panel button").click();
-    assert.ok(
-      (await page.locator(".map-status").innerText()).includes(expected),
-    );
+  await page.locator("#contributions").scrollIntoViewIfNeeded();
+  await page.locator(".mission-tabs").waitFor();
+  assert.equal(await page.locator(".mission-tabs button").count(), 5);
+  for (const step of [1, 2]) {
+    await page.locator(".mission-run").click();
+    await page.locator('.mission-body[data-step="' + step + '"]').waitFor();
   }
+  assert.match(await page.locator(".level-state").innerText(), /Extended/i);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Toggle navigation" }).click();
   assert.ok(await page.locator("header nav").isVisible());

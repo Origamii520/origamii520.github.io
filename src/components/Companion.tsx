@@ -176,6 +176,20 @@ export function Companion({
             width="1160"
             height="846"
             src={"/images/xq/" + image + ".webp"}
+            srcSet={
+              pose
+                ? undefined
+                : "/images/compact/" +
+                  image +
+                  ".webp 768w, /images/xq/" +
+                  image +
+                  ".webp 1160w"
+            }
+            sizes={
+              pose
+                ? undefined
+                : "(max-width: 720px) 104vw, (max-width: 1280px) 63vw, 820px"
+            }
             alt=""
             draggable={false}
             fetchPriority="high"

@@ -30,6 +30,9 @@ try {
       await page.locator(".locale").click();
     await decodeImages(page);
     await page.screenshot({ path: name + ".png" });
+    await page.locator("#contributions").scrollIntoViewIfNeeded();
+    await page.locator(".floor-plan").waitFor();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: name + "-page.png", fullPage: true });
     for (const selector of [
       "#experience",

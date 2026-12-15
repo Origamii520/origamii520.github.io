@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { c, projects, type Lang } from "../data/projects";
 import { research } from "../data/research";
-import { NavigationLab } from "./NavigationLab";
 import { VideoDemo } from "../components/VideoDemo";
 import { External, GitHub } from "../components/Identity";
 
@@ -182,7 +181,6 @@ export function Projects({ lang }: { lang: Lang }) {
             </div>
           </div>
         )}
-        <NavigationLab lang={lang} />
       </div>
     </section>
   );

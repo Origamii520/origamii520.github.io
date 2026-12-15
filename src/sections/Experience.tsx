@@ -1,9 +1,107 @@
 import { useState } from "react";
-import { BookOpen, ChevronRight, Plus } from "lucide-react";
-import { roles } from "../data/profile";
+import {
+  BookOpen,
+  ChevronRight,
+  Map,
+  Layers,
+  Cable,
+  Network,
+  PackageCheck,
+} from "lucide-react";
+import { roles, engineering } from "../data/profile";
 import type { Lang } from "../data/projects";
-import { External, GitHub, Seal } from "../components/Identity";
+import { External, Seal } from "../components/Identity";
 import { HeroShowcase } from "../components/HeroShowcase";
+
+const examples = [Cable, Layers, Network, PackageCheck];
+
+function Fieldwork({ lang }: { lang: Lang }) {
+  const z = lang === "zh";
+  const [topic, choose] = useState(0);
+  const current = engineering[topic];
+  return (
+    <div className="fieldwork">
+      <div
+        className="field-options"
+        role="group"
+        aria-label={z ? "工程实践" : "Engineering notes"}
+      >
+        {engineering.map((item, i) => {
+          const Glyph = examples[i];
+          return (
+            <button
+              type="button"
+              key={item.name.en}
+              aria-pressed={topic === i}
+              aria-controls="field-story"
+              onClick={() => choose(i)}
+            >
+              <Glyph size={18} />
+              {item.name[lang]}
+              <ChevronRight className="open-field" size={15} />
+            </button>
+          );
+        })}
+      </div>
+      <div id="field-story" aria-live="polite">
+        <div key={topic} className="prose reveal-content">
+          <h5>{current.title[lang]}</h5>
+          <p>{current.text[lang]}</p>
+          <small>{current.outcome[lang]}</small>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Model({ n, active }: { n: number; active: boolean }) {
+  const item = roles[n];
+  const [loaded, setLoaded] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  return (
+    <span
+      aria-hidden={!active}
+      className={
+        "model-render " +
+        item.id +
+        (active ? " visible-model" : "") +
+        (loaded ? " rendered" : "")
+      }
+    >
+      <img
+        key={fallback ? "original" : "responsive"}
+        alt={item.name}
+        src={"/images/" + item.id + (fallback ? ".webp" : "-1080.webp")}
+        srcSet={
+          fallback
+            ? undefined
+            : "/images/" +
+              item.id +
+              "-640.webp 640w, /images/" +
+              item.id +
+              "-1080.webp 1080w"
+        }
+        onError={() => {
+          setLoaded(false);
+          setFallback(true);
+        }}
+        sizes="(max-width: 490px) 126vw, (max-width: 720px) 92vw, (max-width: 1080px) 57vw, 755px"
+        width={1536}
+        height={n === 1 ? 1020 : 959}
+        loading="eager"
+        decoding="async"
+        fetchPriority="low"
+        onLoad={(event) => {
+          const image = event.currentTarget;
+          void image.decode().then(
+            () => setLoaded(true),
+            () => setLoaded(image.naturalWidth > 0),
+          );
+        }}
+      />
+    </span>
+  );
+}
 
 export function Experience({ lang }: { lang: Lang }) {
   const z = lang === "zh";
@@ -13,7 +111,7 @@ export function Experience({ lang }: { lang: Lang }) {
     <section className="wrap block" id="experience">
       <div className="section-title">
         <p className="kicker">{z ? "Experience" : "On hardware"}</p>
-        <h2>{z ? "实习与开源" : "Experience"}</h2>
+        <h2>{z ? "工程经历与开源" : "Experience"}</h2>
       </div>
       <article className="story spirit-story">
         <div className="story-body">
@@ -33,9 +131,16 @@ export function Experience({ lang }: { lang: Lang }) {
           </div>
           <h4>
             {z
-              ? "机器人软件实习生 · 端侧软件"
-              : "Robotics Software Intern · On-device Systems"}
+              ? "机器人软件 · 端侧系统与中间件"
+              : "Robotics Software · On-device Systems"}
           </h4>
+          <div className="prose remit">
+            <p>
+              {z
+                ? "我负责 Moz1、Moz2 的传感器适配与端侧接口，和硬件、驱动团队及合作企业联调，向导航、数采和应用团队交付可直接订阅的数据。"
+                : "I integrate sensors and middleware on Moz1 and Moz2. I work with hardware engineers, driver teams and partner companies to deliver data streams for navigation, recording and applications."}
+            </p>
+          </div>
           <div
             className="switcher"
             role="group"
@@ -53,30 +158,14 @@ export function Experience({ lang }: { lang: Lang }) {
               </button>
             ))}
           </div>
-          <div
-            id="platform-story"
-            className="prose"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <h5>{robot.title[lang]}</h5>
-            <p>{robot.desc[lang]}</p>
-            <p>{robot.extra[lang]}</p>
-            <span className="tools">{robot.tools.join("  /  ")}</span>
+          <div id="platform-story" className="prose" aria-live="polite">
+            <div className="reveal-content" key={index}>
+              <h5>{robot.title[lang]}</h5>
+              <p>{robot.desc[lang]}</p>
+              <p>{robot.extra[lang]}</p>
+              <span className="tools">{robot.tools.join("  /  ")}</span>
+            </div>
           </div>
-          <details className="integration">
-            <summary>
-              {z
-                ? "导航状态查询 · ROS 2 与 MCP"
-                : "Navigation status via ROS 2 and MCP"}
-              <Plus size={17} />
-            </summary>
-            <p>
-              {z
-                ? "我把 ROS 2 中的导航状态接入 MCP 查询工具，并在隔离环境中用客户端发起请求，核对返回信息。这项验证覆盖查询接口，实机持续导航需要单独测试。"
-                : "I exposed ROS 2 navigation status through an MCP tool and checked the responses using a client in an isolated environment. This verified the query interface. Sustained navigation on hardware requires a separate test."}
-            </p>
-          </details>
         </div>
         <div className={"machine " + robot.id}>
           <span className="model-name" aria-hidden="true">
@@ -88,15 +177,10 @@ export function Experience({ lang }: { lang: Lang }) {
             aria-label={(z ? "切换到 " : "Show ") + roles[1 - index].name}
             onClick={() => setIndex(1 - index)}
           >
-            <img
-              key={robot.id}
-              alt={robot.name}
-              src={"/images/" + robot.id + ".webp"}
-              width={1536}
-              height={index ? 1020 : 959}
-              loading="lazy"
-            />
-            <span>
+            {roles.map((item, i) => (
+              <Model key={item.id} n={i} active={index === i} />
+            ))}
+            <span className="machine-next">
               <ChevronRight size={21} />
             </span>
           </button>
@@ -105,6 +189,7 @@ export function Experience({ lang }: { lang: Lang }) {
             {z ? "图片与产品介绍 · 千寻智能" : "Image and product · Spirit AI"}
           </External>
         </div>
+        <Fieldwork lang={lang} />
       </article>
       <article id="robonix" className="story community">
         <div className="story-body">
@@ -137,8 +222,8 @@ export function Experience({ lang }: { lang: Lang }) {
                 : "I also work on visual following, callable motion skills and MuJoCo environments for testing interfaces and reproducing scenarios before hardware trials."}
             </p>
             <a className="text-link" href="#contributions">
-              <GitHub size={17} />
-              {z ? "导航调试与合并记录" : "Navigation notes and pull requests"}
+              <Map size={17} />
+              {z ? "体验 Go2 建图与导航" : "Try Go2 mapping and navigation"}
             </a>
           </div>
         </div>

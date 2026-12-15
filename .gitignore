@@ -6,3 +6,4 @@ dist/
 *.tsbuildinfo
 VIDEO_INVENTORY.md
 PUBLISH_REVIEW.md
+/public/videos/go2-map.mp4

@@ -1,7 +1,7 @@
 # Image sources
 
 - xiuqi-portrait.webp: supplied and authorized for the portfolio by Xiuqi Zhang on 2026-10-30. Resized and encoded as WebP for delivery; original photograph unchanged.
-- pku-logo.png: official Peking University seal, downloaded from https://www.pku.edu.cn/pku_logo_red.png on 2026-10-30. Used to identify the linked education entry; rights remain with Peking University. Education status remains provisional admission, September 2027 entry.
+- pku-logo.png: official Peking University seal, downloaded from https://www.pku.edu.cn/pku_logo_red.png on 2026-10-30. Used to identify the linked education entry; rights remain with Peking University.
 - Project WebP covers: actual frames from the corresponding owner-supplied demonstration videos.
 
 - neu-logo.png: official NEU seal from https://www.neu.edu.cn/__local/4/30/EA/0509D19C69223A9F496920EB50A_B834D310_1019D.png, linked on https://www.neu.edu.cn/xygk/ddbs.htm (retrieved 2026-10-30).
@@ -20,3 +20,9 @@ All institutional marks belong to their respective owners and identify linked ed
 - The origami crane, XQ humanoid model and interactions were created for this portfolio. The files in xq/ are static browser renders of the same procedural model for performance, reduced motion and devices without WebGL. XQ is a website character independent of the manufacturers shown elsewhere.
 - portfolio.jpg is a social preview generated from the homepage with the existing approved portrait, original mountain artwork and XQ model.
 - The GitHub mark comes from Simple Icons via https://cdn.simpleicons.org/github for links to GitHub. The Lucide library supplies interface icons. Fonts are Manrope and Instrument Serif from Fontsource. The site serves font files locally. Third-party package license notices are emitted at /licenses.txt.
+
+## Go2 mapping lab
+
+- The owner supplied the poster used for go2-map.webp and the full narrated recording. The recording shows Go2 on hardware, followed by simulated mapping and navigation using the Robonix map service. The Robonix marks belong to the project.
+- The lab's floor plan, top-down robot, range beams, pose graph and navigation overlays are original vector illustrations and an educational simulation. Its map is schematic.
+- The images in compact/ and the 640- and 1080-pixel Moz variants are reduced-size copies of the corresponding credited images. The full-size portraits, product illustrations and institutional marks above remain available.

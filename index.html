@@ -20,6 +20,25 @@
           link.rel = "preload";
           link.as = "image";
           link.href = "/images/" + path;
+          if (path.startsWith("xq/")) {
+            link.imageSrcset =
+              "/images/compact/" +
+              path.slice(3) +
+              " 768w, /images/" +
+              path +
+              " 1160w";
+            link.imageSizes =
+              "(max-width: 720px) 104vw, (max-width: 1280px) 63vw, 820px";
+          } else if (path === "xiuqi-portrait.webp") {
+            link.imageSrcset =
+              "/images/compact/xiuqi-portrait.webp 216w, /images/xiuqi-portrait.webp 360w";
+            link.imageSizes =
+              "(max-width: 720px) 22vw, (max-width: 1100px) 110px, 150px";
+          } else {
+            link.fetchPriority = "high";
+            if (matchMedia("(max-width: 720px)").matches)
+              link.href = "/images/compact/" + path;
+          }
           document.head.appendChild(link);
         }
       }

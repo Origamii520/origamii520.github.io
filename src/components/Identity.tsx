@@ -68,6 +68,7 @@ export function Seal({ name, lang }: { name: keyof typeof marks; lang: Lang }) {
     >
       <img
         src={"/images/" + file}
+        loading="lazy"
         alt=""
         width={name === "robonix" ? 96 : 46}
         height="46"
@@ -79,13 +80,13 @@ export function Seal({ name, lang }: { name: keyof typeof marks; lang: Lang }) {
 
 const marks = {
   spirit: [
-    "spirit-ai.png",
+    "compact/spirit-ai.webp",
     "https://www.spirit-ai.com/",
     "千寻智能官网",
     "Spirit AI website",
   ],
   syswonder: [
-    "syswonder-logo.png",
+    "compact/syswonder-logo.webp",
     "https://syswonder.org/",
     "Syswonder 开源社区",
     "Syswonder community",
@@ -97,19 +98,19 @@ const marks = {
     "Robonix website",
   ],
   neu: [
-    "neu-logo.png",
+    "compact/neu-logo.webp",
     "https://www.neu.edu.cn/",
     "东北大学官网",
     "Northeastern University website",
   ],
   lab: [
-    "neu-logo.png",
+    "compact/neu-logo.webp",
     "https://www.neu.edu.cn/kxyj/yjjg.htm",
     "依托单位 · 东北大学研究机构名录",
     "Host institution · NEU research directory",
   ],
   pku: [
-    "pku-logo.png",
+    "compact/pku-logo.webp",
     "https://www.pku.edu.cn/",
     "北京大学官网",
     "Peking University website",
