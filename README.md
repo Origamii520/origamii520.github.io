@@ -1,24 +1,27 @@
-# Xiuqi Zhang — Robotics & Systems Portfolio
+# Xiuqi Zhang · Robotics & Systems
 
-React + TypeScript + Vite, bilingual Chinese/English, dark/light themes, responsive project catalog and click-to-load video demonstrations. No backend, paid API or remote font dependency.
+[Visit the portfolio](https://origamii520.github.io/)
 
-## Run
+A bilingual portfolio built with React, TypeScript and Vite. The static build runs on GitHub Pages. Fonts and artwork are served from the site. All four demonstrations wait for a visitor to press play.
 
-Requires Node.js 22 and npm. Run npm ci, then npm run dev. Production: npm run build and npm run preview. Stop development/preview processes before npm ci on Windows to avoid locking esbuild.exe.
+## Local development
 
-Theme defaults use the visitor’s local time: light from 08:00 (inclusive) to 20:00 (exclusive), dark for the other 12 hours. Manual switching applies to the current visit; reopening or reloading resets to the time-based default. Keep the initialization in index.html and timeTheme in src/App.tsx aligned. Verify boundaries with node scripts/verify-personalization.mjs.
+Use Node.js 22 with npm. Install with `npm ci` and start the development server with `npm run dev`. Run `npm run build` followed by `npm run preview -- --port 4173` to inspect the production bundle.
 
-## Maintain
+### Content
 
-- src/data/profile.ts: biography, education, skills, honors and contact
-- src/data/projects.ts: projects, bilingual descriptions, source URLs, video IDs
-- src/data/research.ts: research status and contributions
-- src/components/VideoDemo.tsx: click-to-load HTML5 player
-- src/sections/Projects.tsx: data-driven filtering and detail disclosure
-- src/styles/main.css: responsive design and reduced-motion support
-- public/videos and public/images: optimized demonstration excerpts and actual frame posters
+- `src/data/profile.ts` holds the biography, Spirit AI roles, education, awards and contact links.
+- `src/data/projects.ts` pairs each Go2 recording with its repository, documentation and merged contribution. A selected video can be linked directly, for example [the tracking demo](https://origamii520.github.io/#project-tracking).
+- `src/data/research.ts` distinguishes submitted work, manuscripts and completed projects.
+- `src/sections/NavigationLab.tsx` explains three merged changes with a synthetic grid. It runs a small four-neighbour search on the page. There is no robot connection.
+- `src/components/Identity.tsx` contains the personal crane mark, GitHub mark and official institution links. [Asset credits](public/images/ATTRIBUTION.md) record provenance.
 
-Add a project record and matching ID.mp4 / ID.webp assets. Optional catalog URLs fall back to the source README. For externally hosted public video, extend the data model with a reviewed URL; do not inject arbitrary HTML.
+### Interaction and appearance
+
+- XQ is an original procedural humanoid. Move a pointer or tap to direct its attention. Drag to rotate, press the arrow keys to turn, and use Home to reset the view. Three buttons trigger greeting, heart and bow gestures.
+- The hero uses a static first paint. The 3D renderer runs in a module worker using OffscreenCanvas when available. A main-thread implementation covers older browsers. Static poses from the model remain interactive with reduced motion, paused animation and WebGL unavailable.
+- The light theme starts at 08:00 local time and the dark theme at 20:00. Manual changes last for the current visit. Reloading restores the clock-based default. Keep the initializer in `index.html` aligned with `timeTheme` in `src/App.tsx`. Language choice persists when storage is enabled.
+- To refresh the social image, run `node scripts/share-card.mjs` against a local production preview and rebuild. The share card uses the approved portrait and a static XQ pose.
 
 ## Media
 
@@ -30,13 +33,20 @@ The script finds uniquely named source files, never modifies originals, generate
 
 ## Verification
 
+Run the following commands against the production preview on port 4173. Install Playwright browsers once with `npx playwright install chromium webkit`. A system Chrome can be selected with `PORTFOLIO_CHANNEL=chrome`. An explicit executable path can be passed in `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+
+```sh
 npm run typecheck
 npm run lint
 npm run build
-node scripts/verify.mjs
-node scripts/visual-check.mjs
+npm run verify
+npm run verify:profile
+npm run verify:visual
+PORTFOLIO_BROWSER=webkit npm run verify
+PORTFOLIO_BROWSER=webkit npm run verify:profile
+```
 
-Browser checks require the preview on port 4173 and installed Google Chrome. Reports and screenshots go to ignored .local/qa. See QA_REPORT.md. Browser playback checks establish decoding and advancing playback, not a complete semantic or privacy review of every frame and sound.
+For production checks, pass the site URL as the last argument to the verification scripts. Reports and screenshots go to ignored `.local/qa` directories. Test results and limitations are in [QA_REPORT.md](QA_REPORT.md).
 
 ## Publication and attribution
 

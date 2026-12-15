@@ -33,3 +33,16 @@ Owner explicitly approved the public file list and media permissions on 2026-10-
 Owner supplied and authorized the portrait for website use. Optimized portrait: 21,504 bytes; official PKU seal: 25,869 bytes. Source attribution is recorded in public/images/ATTRIBUTION.md. University and community URLs returned HTTP 200. The document initializes its theme before React loads using the visitor device's local hour: light from 07:00 inclusive to 19:00 exclusive, otherwise dark. Manual selection applies to the current page visit; reload and restored page visits reselect based on time. No polling timers or new runtime dependencies.
 
 Validated local-time boundaries 06:59 / 07:00 / 18:59 / 19:00, manual toggle and reload reset, both themes, portrait/logo decoding, external links, reduced-motion behavior, five viewport widths and four video playback checks. Build, TypeScript and ESLint passed. The original photo and videos are unchanged.
+
+## XQ portfolio revision · 2026-12-15
+
+The following checks apply to the redesigned site and supersede the corresponding October checks.
+
+- Chromium and WebKit each exercised 15 viewport widths from 320 to 1920 CSS pixels in Chinese and English. The tests cover navigation, the menu, clock-based themes, filters, case details, direct project links and all three illustrative map states.
+- The initial page requested no video. All four 90-second recordings decoded and advanced in both engines. Git content hashes match the existing authorized video files.
+- Portrait and six institutional marks decoded successfully. The Spirit AI switch changes the role description, model image and product link together. The PKU entry preserves provisional admission for September 2027.
+- XQ was checked with pointer movement, simulated touch, keyboard rotation, drag, reset, pause and resume. Static poses were tested with reduced motion and simulated WebGL unavailability. A separate check covers the clock boundaries at 07:59, 08:00, 19:59, 20:00 and midnight.
+- The project gallery points to the author's merged code where available, including the public RobotTrack integration. The upstream model and the personal integration are credited separately. The grid is a browser demonstration with synthetic obstacles.
+- The site uses the existing public portrait and public Spirit AI product illustrations. Work summaries omit internal identifiers, unreleased measurements and private links. No company code, work screenshots or logs are included.
+
+Responsive checks simulate devices. They do not reproduce every physical phone, operating system or GPU. Browser video playback validates loading and decoding. It does not constitute a new frame-by-frame media review.

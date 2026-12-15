@@ -1,426 +1,310 @@
-import { useEffect, useState } from "react";
-import { profile, skills, experience, honors } from "./data/profile";
-import { research } from "./data/research";
+import { useEffect, useRef, useState } from "react";
+import {
+  CirclePlay,
+  Globe2,
+  Mail,
+  Menu,
+  Moon,
+  Mouse,
+  Sun,
+  X,
+} from "lucide-react";
+import { profile } from "./data/profile";
 import type { Lang } from "./data/projects";
 import { Projects } from "./sections/Projects";
-import { HeroShowcase } from "./components/HeroShowcase";
+import { Experience } from "./sections/Experience";
+import { Background } from "./sections/Background";
+import { Companion } from "./components/Companion";
+import { Crane, External, GitHub } from "./components/Identity";
+
 const nav = [
-  "Home",
-  "About",
-  "Projects",
-  "Research",
-  "Skills",
-  "Experience",
-  "Contact",
-];
-const navZh = ["首页", "关于", "项目", "研究", "技能", "经历", "联系"];
-function read(key: string, fallback: string) {
+  ["home", "首页", "Home"],
+  ["experience", "经历", "Experience"],
+  ["projects", "项目", "Projects"],
+  ["research", "研究", "Research"],
+  ["about", "关于", "About"],
+  ["contact", "联系", "Contact"],
+] as const;
+
+function initialLanguage(): Lang {
   try {
-    return localStorage.getItem(key) || fallback;
+    return localStorage.getItem("lang") === "en" ? "en" : "zh";
   } catch {
-    return fallback;
+    return "zh";
   }
 }
 function timeTheme() {
   const hour = new Date().getHours();
   return hour >= 8 && hour < 20 ? "light" : "dark";
 }
+
+function useSection() {
+  const [current, setCurrent] = useState<string>("home");
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const sections = nav.map(([id]) => document.getElementById(id));
+    function track() {
+      const line = Math.min(230, window.innerHeight * 0.34);
+      let section = "home";
+      for (const item of sections) {
+        if (item && item.getBoundingClientRect().top < line) section = item.id;
+      }
+      if (
+        window.scrollY + innerHeight >=
+        document.documentElement.scrollHeight - 4
+      )
+        section = "contact";
+      setCurrent(section);
+      setScrolled(window.scrollY > 18);
+    }
+    track();
+    window.addEventListener("scroll", track, { passive: true });
+    const resize = new ResizeObserver(track);
+    resize.observe(document.body);
+    return () => {
+      window.removeEventListener("scroll", track);
+      resize.disconnect();
+    };
+  }, []);
+  return { current, scrolled };
+}
+
 export default function App() {
-  const [lang, setLang] = useState<Lang>(
-    read("lang", "zh") === "en" ? "en" : "zh",
-  );
+  const [lang, setLang] = useState<Lang>(initialLanguage);
   const [theme, setTheme] = useState(timeTheme);
   const [menu, setMenu] = useState(false);
-  const z = lang === "zh";
+  const [greeting, setGreeting] = useState(0);
+  const { current, scrolled } = useSection();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const firstLink = useRef<HTMLAnchorElement>(null);
+  const z = lang === "zh",
+    dark = theme === "dark";
   useEffect(() => {
     document.documentElement.lang = z ? "zh-CN" : "en";
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    document.documentElement.style.backgroundColor =
-      theme === "light" ? "#f4f7fa" : "#0b1120";
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "light" ? "#f4f7fa" : "#0b1120");
+      ?.setAttribute("content", dark ? "#050f21" : "#ffffff");
     document.title = z
-      ? "张修齐 · Robotics & Systems"
+      ? "张修齐 Xiuqi Zhang · 机器人系统与嵌入式 AI"
       : "Xiuqi Zhang · Robotics & Systems";
     try {
       localStorage.setItem("lang", lang);
     } catch {
-      /* Storage may be disabled. */
+      /* Restricted storage is optional. */
     }
-  }, [lang, theme, z]);
+  }, [dark, lang, theme, z]);
   useEffect(() => {
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) setTheme(timeTheme());
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setTheme(timeTheme());
     };
+    const close = () => setMenu(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        toggle.current?.getAttribute("aria-expanded") === "true"
+      ) {
+        close();
+        toggle.current.focus();
+      }
+    };
+    const outside = (e: Event) => {
+      if (e.target instanceof HTMLElement && !e.target.closest("header"))
+        close();
+    };
+    const desktop = matchMedia("(min-width: 861px)");
+    desktop.addEventListener("change", close);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
     window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, []);
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (e.isIntersecting) {
-            e.target.classList.add("visible");
-            observer.unobserve(e.target);
-          }
-        }),
-      { threshold: 0.06 },
-    );
-    document.querySelectorAll("main > section:not(.hero)").forEach((e) => {
-      e.classList.add("reveal");
-      observer.observe(e);
-    });
-    return () => observer.disconnect();
+    const hash = location.hash.slice(1);
+    if (hash)
+      document.getElementById(hash)?.scrollIntoView({ behavior: "instant" });
+    return () => {
+      desktop.removeEventListener("change", close);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      window.removeEventListener("pageshow", onPageShow);
+    };
   }, []);
   return (
     <>
       <a className="skip" href="#main">
         {z ? "跳转到正文" : "Skip to content"}
       </a>
-      <header>
-        <a className="brand" href="#home">
-          <span className="brand-mark">xz.</span>
-          <span>
-            XIUQI ZHANG<small>ROBOTICS & SYSTEMS</small>
-          </span>
-        </a>
-        <nav
-          className={menu ? "open" : ""}
-          aria-label={z ? "主导航" : "Main navigation"}
-        >
-          {nav.map((n, i) => (
-            <a
-              key={n}
-              href={"#" + n.toLowerCase()}
-              onClick={() => setMenu(false)}
-            >
-              {z ? navZh[i] : n}
-            </a>
-          ))}
-        </nav>
-        <div className="toolbar">
-          <button
-            onClick={() => setLang(z ? "en" : "zh")}
-            aria-label={z ? "EN — Switch to English" : "切换为中文"}
-          >
-            {z ? "EN" : "中"}
-          </button>
-          <button
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            aria-label={z ? "切换明暗主题" : "Toggle color theme"}
-            title={
-              z
-                ? "打开页面时按当地时间选择主题；点击可手动切换"
-                : "Starts with your local time; click to switch manually"
-            }
-          >
-            {theme === "dark" ? "☼" : "◐"}
-          </button>
+      <header
+        className={(scrolled ? "scrolled " : "") + (menu ? "expanded" : "")}
+      >
+        <div className="wrap masthead">
           <a
-            href={profile.github}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GH ↗ GitHub"
+            className="brand"
+            aria-label={z ? "Origamii · 返回首页" : "Origamii · Back to top"}
+            href="#home"
+            onClick={() => {
+              setMenu(false);
+              setGreeting((n) => n + 1);
+            }}
           >
-            GH ↗
+            <Crane />
+            <span>Origamii</span>
           </a>
-          <button
-            className="menu-button"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
-            aria-label={z ? "展开导航菜单" : "Toggle navigation"}
+          <nav
+            className={menu ? "open" : ""}
+            id="nav"
+            aria-label={z ? "主导航" : "Main navigation"}
           >
-            ☰
-          </button>
+            {nav.map(([id, zh, en]) => (
+              <a
+                key={id}
+                ref={id === "home" ? firstLink : undefined}
+                href={"#" + id}
+                aria-current={current === id ? "location" : undefined}
+                onClick={() => setMenu(false)}
+              >
+                {z ? zh : en}
+              </a>
+            ))}
+          </nav>
+          <div className="toolbar">
+            <button
+              className="locale"
+              type="button"
+              onClick={() => setLang(z ? "en" : "zh")}
+              aria-label={z ? "EN — Switch to English" : "切换为中文"}
+            >
+              <Globe2 size={17} />
+              {z ? "EN" : "中文"}
+            </button>
+            <span className="divider" />
+            <button
+              type="button"
+              className="icon-button theme"
+              onClick={() => setTheme(dark ? "light" : "dark")}
+              aria-label={z ? "切换明暗主题" : "Toggle color theme"}
+              title={
+                dark
+                  ? z
+                    ? "切换至浅色"
+                    : "Light mode"
+                  : z
+                    ? "切换至深色"
+                    : "Dark mode"
+              }
+            >
+              {dark ? <Sun size={20} /> : <Moon size={19} />}
+            </button>
+            <button
+              type="button"
+              className="icon-button mobile"
+              ref={toggle}
+              aria-controls="nav"
+              aria-expanded={menu}
+              onClick={(e) => {
+                if (!menu && !e.detail)
+                  requestAnimationFrame(() => firstLink.current?.focus());
+                setMenu(!menu);
+              }}
+              aria-label={
+                z ? (menu ? "收起菜单" : "展开导航菜单") : "Toggle navigation"
+              }
+            >
+              {menu ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          </div>
         </div>
       </header>
       <main id="main">
         <section id="home" className="hero">
-          <div className="hero-copy">
-            <p className="eyebrow">
-              <span className="dot" /> ROBOTICS / SYSTEMS / EMBEDDED AI
-            </p>
-            <div className="identity-card">
-              <a
-                className="portrait-link"
-                href="#about"
-                aria-label={z ? "了解张修齐" : "About Xiuqi Zhang"}
-              >
-                <img
-                  src="/images/xiuqi-portrait.webp"
-                  alt={z ? "张修齐个人照片" : "Portrait of Xiuqi Zhang"}
-                  width="360"
-                  height="545"
-                  fetchPriority="high"
-                  decoding="async"
-                />
-              </a>
-              <div>
-                <p className="identity">
-                  {z ? "张修齐" : "Xiuqi Zhang"}{" "}
-                  <span>/ {z ? "Xiuqi Zhang" : "张修齐"}</span>
-                </p>
-                <p className="identity-caption">
+          <div className="landscape" aria-hidden="true" />
+          <div className="wrap opening">
+            <div className="hero-copy">
+              <p className="kicker">Robotics &amp; Systems</p>
+              <div className="identity">
+                <a
+                  href="#about"
+                  className="hero-portrait"
+                  aria-label={z ? "关于张修齐" : "About Xiuqi Zhang"}
+                >
+                  <img
+                    src="/images/xiuqi-portrait.webp"
+                    alt={z ? "张修齐" : "Xiuqi Zhang"}
+                    width="360"
+                    height="545"
+                    fetchPriority="high"
+                  />
+                </a>
+                <h1>
+                  <span>{profile.name[lang]}</span>
+                  <em lang={z ? "en" : "zh-CN"}>
+                    {z ? "Xiuqi Zhang" : "张修齐"}
+                  </em>
+                </h1>
+              </div>
+              <div className="intro">
+                <p>
                   {z
-                    ? "机器人系统软件 · 嵌入式 AI"
-                    : "Robotics systems · Embedded AI"}
+                    ? "机器人系统软件与嵌入式 AI"
+                    : "Robotics software and embedded AI"}
                 </p>
+                <div className="affiliations">
+                  <a
+                    href="#experience"
+                    title={
+                      z
+                        ? "千寻智能 · 端侧软件"
+                        : "Spirit AI · On-device systems"
+                    }
+                  >
+                    {z ? "千寻智能" : "Spirit AI"}
+                  </a>
+                  <span aria-hidden="true">·</span>
+                  <a
+                    href="#pku"
+                    title={
+                      z
+                        ? "北京大学 · 硕士推免拟录取，拟于 2027 年入学"
+                        : "Peking University · Provisional master’s admission, 2027"
+                    }
+                  >
+                    {z ? "北京大学" : "Peking University"}
+                  </a>
+                  <span aria-hidden="true">·</span>
+                  <a href="#robonix">Robonix</a>
+                </div>
+              </div>
+              <div className="actions">
+                <a className="button primary" href="#projects">
+                  <CirclePlay size={19} />
+                  {z ? "查看项目" : "View projects"}
+                </a>
+                <External className="button secondary" href={profile.github}>
+                  <GitHub size={19} />
+                  GitHub
+                </External>
+                <a
+                  className="icon-button direct"
+                  href="#contact"
+                  title={z ? "联系我" : "Get in touch"}
+                  aria-label={z ? "联系我" : "Get in touch"}
+                >
+                  <Mail size={21} />
+                </a>
               </div>
             </div>
-            <h1>
-              Building Reliable
-              <br />
-              Intelligence on
-              <br />
-              <em>Real Robots.</em>
-            </h1>
-            <p className="hero-sub">
-              {z
-                ? "让智能模型真正运行在可靠、高效、可预测的机器人与嵌入式系统之上。"
-                : "Intelligence belongs on systems that are reliable, efficient and predictable."}
-            </p>
-            <p className="intro">{profile.intro[lang]}</p>
-            <div className="actions">
-              <a className="button primary" href="#projects">
-                Explore Projects <span>↘</span>
-              </a>
-              <a
-                className="button"
-                href={profile.github}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View GitHub ↗
-              </a>
-              <a className="text-link" href="#contact">
-                Contact Me ↗
-              </a>
-            </div>
-          </div>
-          <HeroShowcase lang={lang} />
-          <div className="hero-bottom">
-            <span>
-              {z
-                ? "东北大学 · 计算机科学与工程学院 · 物联网工程"
-                : "Northeastern University · School of Computer Science and Engineering · IoT Engineering"}
-            </span>
-            <span>
-              {z
-                ? "北京大学硕士推免拟录取 · 2027年9月入学"
-                : "PKU master’s provisional admission · Entry: September 2027"}
-            </span>
-            <a href="#about">SCROLL TO EXPLORE ↓</a>
+            <Companion lang={lang} dark={dark} greeting={greeting} />
+            <a href="#experience" className="explore">
+              <Mouse size={19} />
+              {z ? "向下探索" : "Scroll to explore"}
+            </a>
           </div>
         </section>
-        <section id="about" className="about">
-          <div>
-            <p className="eyebrow">THE ENGINEER BEHIND THE SYSTEM</p>
-            <h2>
-              {z
-                ? "从系统出发，连接智能与硬件。"
-                : "Connecting intelligence with hardware."}
-            </h2>
-            <p className="accent-note">
-              Robotics Middleware
-              <br />
-              Systems Software
-              <br />
-              Embedded AI
-            </p>
-          </div>
-          <div>
-            {profile.about.map((p, i) => (
-              <p key={i}>{p[lang]}</p>
-            ))}
-          </div>
-        </section>
+        <Experience lang={lang} />
         <Projects lang={lang} />
-        <section id="research">
-          <div className="section-top">
-            <div>
-              <p className="eyebrow">02 / RESEARCH & EXPLORATION</p>
-              <h2>
-                {z ? "工程背后的研究。" : "Research behind the engineering."}
-              </h2>
-            </div>
-            <p className="section-note">
-              {z
-                ? "研究进展与早期系统实践"
-                : "Research in progress & earlier systems work"}
-            </p>
-          </div>
-          {research.map((r, i) => (
-            <article
-              className="research-row"
-              id={"research-" + r.id}
-              key={r.id}
-            >
-              <span className="row-number">0{i + 1}</span>
-              <div>
-                <span className="status">{r.status[lang]}</span>
-                <h3>{r.title}</h3>
-                <h4>
-                  {r.id === "frame" ? "FRAME: " : ""}
-                  {r.full}
-                </h4>
-                <p>{r.text[lang]}</p>
-                <div className="tags">
-                  {r.tags.map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              </div>
-              <span className="research-role">{r.role[lang]}</span>
-            </article>
-          ))}
-        </section>
-        <section id="skills">
-          <p className="eyebrow">03 / TECHNICAL TOOLKIT</p>
-          <h2>
-            {z ? "以问题为中心的技术栈。" : "Tools chosen for the problem."}
-          </h2>
-          <p className="section-note">
-            {z
-              ? "以下为项目实践与使用经验，不代表全部精通。TensorRT相关部署经验待补充可核实案例。"
-              : "These reflect hands-on use and project experience, not expert-level mastery of every tool. TensorRT deployment details await a verifiable case."}
-          </p>
-          <div className="skills-grid">
-            {skills.map(([name, items]) => (
-              <div key={name}>
-                <h3>{name}</h3>
-                <p>{items}</p>
-                <span className="small-label">
-                  {z
-                    ? "项目实践 / 使用经验"
-                    : "PROJECT PRACTICE / WORKING EXPERIENCE"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-        <section id="experience">
-          <p className="eyebrow">04 / EDUCATION & EXPERIENCE</p>
-          <h2>
-            {z ? "持续构建，持续学习。" : "A continuing path of building."}
-          </h2>
-          <div className="timeline">
-            {experience.map((e) => (
-              <article key={e.title.en}>
-                <time>{e.date}</time>
-                <div>
-                  <h3 className="experience-title">
-                    <span className="institution-logos">
-                      {e.logos.map((logo) => (
-                        <a
-                          key={logo.url}
-                          className={
-                            "school-seal" + (logo.wide ? " brand-wordmark" : "")
-                          }
-                          href={logo.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={logo.label[lang]}
-                          title={logo.label[lang]}
-                        >
-                          <img
-                            src={logo.src}
-                            alt={logo.label[lang]}
-                            width={logo.wide ? 140 : 52}
-                            height="52"
-                            loading="lazy"
-                          />
-                        </a>
-                      ))}
-                    </span>
-                    {e.links?.length === 1 ? (
-                      <a
-                        className="institution-link"
-                        href={e.links[0].url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {e.title[lang]} <span aria-hidden="true">↗</span>
-                      </a>
-                    ) : (
-                      e.title[lang]
-                    )}
-                  </h3>
-                  {e.logoNote && (
-                    <p className="institution-note">{e.logoNote[lang]}</p>
-                  )}
-                  <p>{e.text[lang]}</p>
-                  {e.links && e.links.length > 1 && (
-                    <div className="community-links">
-                      {e.links.map((link) => (
-                        <a
-                          key={link.url}
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          {link.label} <span aria-hidden="true">↗</span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-          <div className="honors">
-            <h3>Selected Honors</h3>
-            <ul>
-              {honors.map((h) => (
-                <li key={h.en}>{h[lang]}</li>
-              ))}
-            </ul>
-          </div>
-        </section>
-        <section id="contact" className="contact">
-          <p className="eyebrow">LET’S BUILD SOMETHING THAT WORKS.</p>
-          <h2>
-            {z
-              ? "将下一行代码，带到真实世界。"
-              : "Bring the next line of code into the real world."}
-          </h2>
-          <p>
-            {z
-              ? "寻找机器人软件、C++系统研发、嵌入式系统与AI Runtime相关实习机会。"
-              : "Seeking internships in robotics software, C++ systems engineering, embedded systems and AI runtimes."}
-          </p>
-          <a className="email" href={"mailto:" + profile.email}>
-            {profile.email} ↗
-          </a>
-          <div className="actions">
-            <a className="button primary" href={"mailto:" + profile.email}>
-              {z ? "邮件联系" : "Get in touch"} ↗
-            </a>
-            <a
-              className="button"
-              href={profile.github}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              GitHub / Origamii520 ↗
-            </a>
-          </div>
-        </section>
+        <Background lang={lang} />
       </main>
-      <footer>
-        <span>© 2026 Xiuqi Zhang</span>
-        <span>Built with React & TypeScript · Hosted on GitHub Pages</span>
-        <p>
-          {z
-            ? "第三方模型、SDK与机器人资源归原作者所有。"
-            : "Third-party models, SDKs and robot resources belong to their respective authors."}
-        </p>
-        <a href="#home" aria-label={z ? "返回顶部" : "Back to top"}>
-          ↑ {z ? "返回顶部" : "Back to top"}
-        </a>
-      </footer>
     </>
   );
 }

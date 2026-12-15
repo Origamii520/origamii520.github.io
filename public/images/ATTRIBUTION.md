@@ -11,3 +11,12 @@
 All institutional marks belong to their respective owners and identify linked education/community entries.
 
 - hero-go2.webp / hero-perception.webp: extracted from the owner-supplied Robonix-Go2 navigation original at 160 seconds. Respectively cropped to the actual robot-camera inset and recorded perception dashboard; no synthetic hardware or scene modifications. Derived with FFmpeg; originals untouched. The hero labels both as recorded project imagery.
+
+## December 2026 update
+
+- spirit-ai.png is the unaltered Spirit AI icon from https://www.spirit-ai.com/-/icon.png. It identifies the employer and links to its public website.
+- moz1.webp and moz2.webp are resized public product illustrations from https://www.spirit-ai.com/assets/products/product-moz1-pose.webp and https://www.spirit-ai.com/assets/products/product-moz2-pose.webp. They illustrate the linked platforms. Spirit AI retains the rights to the marks and product images. They are separate from the personal engineering demonstrations.
+- day.webp and night.webp are original AI-generated alpine background artwork prepared for this site. They depict no actual work site.
+- The origami crane, XQ humanoid model and interactions were created for this portfolio. The files in xq/ are static browser renders of the same procedural model for performance, reduced motion and devices without WebGL. XQ is a website character independent of the manufacturers shown elsewhere.
+- portfolio.jpg is a social preview generated from the homepage with the existing approved portrait, original mountain artwork and XQ model.
+- The GitHub mark comes from Simple Icons via https://cdn.simpleicons.org/github for links to GitHub. The Lucide library supplies interface icons. Fonts are Manrope and Instrument Serif from Fontsource. The site serves font files locally. Third-party package license notices are emitted at /licenses.txt.

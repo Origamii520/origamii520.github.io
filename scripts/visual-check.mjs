@@ -1,1 +1,55 @@
-import {chromium} from 'playwright'; const b=await chromium.launch({channel:'chrome',headless:true});const p=await b.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});await p.goto('http://127.0.0.1:4173');await p.screenshot({path:'.local/qa/hero.png'});for(const card of await p.locator('.project').all()){await card.scrollIntoViewIfNeeded();await card.locator('img').evaluate(i=>i.decode());}await p.locator('#projects').screenshot({path:'.local/qa/projects.png'});await p.setViewportSize({width:390,height:844});await p.locator('.project').last().scrollIntoViewIfNeeded();await p.locator('.project').last().screenshot({path:'.local/qa/mobile-card.png'});await b.close();
+import {
+  openBrowser,
+  home,
+  folder,
+  decodeImages,
+  monitor,
+} from "./browser.mjs";
+import assert from "node:assert/strict";
+
+const browser = await openBrowser();
+try {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  const { errors } = monitor(page);
+  for (const [width, height, lang, theme] of [
+    [1440, 900, "zh", "light"],
+    [1280, 800, "en", "dark"],
+    [390, 844, "zh", "dark"],
+    [390, 844, "en", "light"],
+  ]) {
+    const name = folder + "/" + width + "-" + lang + "-" + theme;
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(
+      new Date(2026, 11, 15, theme === "light" ? 10 : 21),
+    );
+    await page.goto(home, { waitUntil: "networkidle" });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    if ((await page.locator("html").getAttribute("lang")).slice(0, 2) !== lang)
+      await page.locator(".locale").click();
+    await decodeImages(page);
+    await page.screenshot({ path: name + ".png" });
+    await page.screenshot({ path: name + "-page.png", fullPage: true });
+    for (const selector of [
+      "#experience",
+      "#projects",
+      "#contributions",
+      "#research",
+      "#about",
+      "#contact",
+    ]) {
+      await page
+        .locator(selector)
+        .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+      await page.screenshot({ path: name + "-" + selector.slice(1) + ".png" });
+    }
+    await page.getByRole("button", { name: "Moz2", exact: true }).click();
+    await decodeImages(page);
+    await page
+      .locator(".spirit-story")
+      .screenshot({ path: name + "-moz2.png" });
+  }
+  assert.deepEqual(errors, []);
+  console.log("PASS · desktop and mobile screenshot sets in", folder);
+} finally {
+  await browser.close();
+}

@@ -1,93 +1,143 @@
-import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-const browser = await chromium.launch({ channel: "chrome", headless: true });
-const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
-const url = process.argv[2] || "http://127.0.0.1:4173";
-const errors = [];
-page.on("pageerror", (e) => errors.push(e.message));
-await fs.mkdir(".local/qa", { recursive: true });
-for (const [hour, minute, expected] of [
-  [7, 59, "dark"],
-  [8, 0, "light"],
-  [19, 59, "light"],
-  [20, 0, "dark"],
-  [0, 0, "dark"],
-]) {
-  await page.clock.setFixedTime(new Date(2026, 9, 30, hour, minute));
-  await page.goto(url);
-  await page.locator(".portrait-link img").waitFor();
-  assert.equal(await page.locator("html").getAttribute("data-theme"), expected);
-  await page.getByRole("button", { name: "切换明暗主题" }).click();
-  assert.equal(
-    await page.locator("html").getAttribute("data-theme"),
-    expected === "dark" ? "light" : "dark",
-  );
-  await page.reload();
-  await page.locator(".portrait-link img").waitFor();
-  assert.equal(await page.locator("html").getAttribute("data-theme"), expected);
-}
-for (const [hour, theme] of [
-  [10, "light"],
-  [21, "dark"],
-]) {
-  await page.clock.setFixedTime(new Date(2026, 9, 30, hour, 0));
-  await page.goto(url);
-  await page.locator(".portrait-link img").evaluate((i) => i.decode());
-  await page.screenshot({ path: ".local/qa/personal-" + theme + ".png" });
-  await page.locator("#experience").scrollIntoViewIfNeeded();
-  assert.equal(await page.locator(".school-seal img").count(),5);
-  for (const logo of await page.locator(".school-seal img").all()) {
-    await logo.scrollIntoViewIfNeeded();
-    await logo.evaluate((i) => i.decode());
-    assert.ok(await logo.evaluate((i) => i.naturalWidth > 0));
+import {
+  openBrowser,
+  home,
+  folder,
+  monitor,
+  decodeImages,
+} from "./browser.mjs";
+
+const browser = await openBrowser();
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 },
+    reducedMotion: "reduce",
+  });
+  page.setDefaultTimeout(12000);
+  const { errors } = monitor(page);
+  for (const [hour, minute, expected] of [
+    [7, 59, "dark"],
+    [8, 0, "light"],
+    [19, 59, "light"],
+    [20, 0, "dark"],
+    [0, 0, "dark"],
+  ]) {
+    await page.clock.setFixedTime(new Date(2026, 9, 30, hour, minute));
+    await page.goto(home);
+    await page.locator(".hero-portrait img").waitFor();
+    assert.equal(
+      await page.locator("html").getAttribute("data-theme"),
+      expected,
+    );
+    await page.getByRole("button", { name: "切换明暗主题" }).click();
+    assert.equal(
+      await page.locator("html").getAttribute("data-theme"),
+      expected === "dark" ? "light" : "dark",
+    );
+    await page.reload();
+    await page.locator(".hero-portrait img").waitFor();
+    assert.equal(
+      await page.locator("html").getAttribute("data-theme"),
+      expected,
+    );
   }
-  await page.waitForTimeout(750);
-  await page
-    .locator("#experience")
-    .screenshot({ path: ".local/qa/experience-" + theme + ".png" });
-}
-await page.setViewportSize({ width: 390, height: 844 });
-await page.goto(url);
-await page.locator(".portrait-link img").evaluate((i) => i.decode());
-await page.screenshot({ path: ".local/qa/personal-mobile.png" });
-await page.locator('#experience').scrollIntoViewIfNeeded();
-for (const logo of await page.locator('.school-seal img').all()) {
-  await logo.scrollIntoViewIfNeeded();
-  await logo.evaluate(i => i.decode());
-}
-await page.waitForTimeout(750);
-await page.locator('#experience').screenshot({path:'.local/qa/logos-mobile.png'});
-assert.equal(
-  await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
-  false,
-);
-for (const href of [
-  "https://www.pku.edu.cn/",
-  "https://www.neu.edu.cn/",
-  "https://syswonder.org/",
-  "https://github.com/syswonder",
-  "https://robonix.ai/",
-]) {
-  assert.ok(
-    await page
-      .locator("#experience a")
-      .evaluateAll(
-        (links, href) =>
-          links.some((a) => a.href === href && a.rel.includes("noopener")),
-        href,
-      ),
+  await decodeImages(page);
+  const logos = page.locator(".school-seal");
+  assert.equal(await logos.count(), 6);
+  for (const mark of await logos.all()) {
+    assert.match(await mark.getAttribute("href"), /^https:\/\//);
+    assert.ok(await mark.getAttribute("aria-label"));
+    assert.ok(
+      await mark.locator("img").evaluate((img) => img.naturalWidth > 0),
+    );
+  }
+  assert.equal(await page.locator(".tricks button").count(), 4);
+  assert.equal(await page.locator("canvas.ready").count(), 0);
+  for (const [i, name] of ["wave", "heart", "bow"].entries()) {
+    await page.locator(".tricks button").nth(i).click();
+    const pose = page.locator(".robot-tap img");
+    await pose.evaluate((i) => i.decode());
+    assert.equal(
+      await pose.getAttribute("src"),
+      "/images/xq/dark-" + name + ".webp",
+    );
+  }
+  await page.getByRole("button", { name: "开启动画" }).click();
+  await page.locator("canvas.ready").waitFor();
+  await page.mouse.move(171, 372, { steps: 8 });
+  await page.waitForTimeout(490);
+  await page.screenshot({ path: folder + "/point-left.png" });
+  await page.mouse.move(1250, 214, { steps: 12 });
+  await page.waitForTimeout(480);
+  await page.screenshot({ path: folder + "/point-right.png" });
+  const body = page.locator(".robot-tap");
+  await body.focus();
+  await page.keyboard.press("ArrowLeft");
+  assert.ok(await page.getByRole("button", { name: "恢复正面" }).isVisible());
+  await page.keyboard.press("Home");
+  assert.equal(await page.getByRole("button", { name: "恢复正面" }).count(), 0);
+  const box = await body.boundingBox();
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 125, cy, { steps: 8 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "恢复正面" }).click();
+  await page.getByRole("button", { name: "比心", exact: true }).click();
+  await page.waitForTimeout(910);
+  await page.screenshot({ path: folder + "/heart.png" });
+  await page.getByRole("button", { name: "暂停动画" }).click();
+  assert.equal(await page.locator("canvas.ready").count(), 0);
+  await page.getByRole("button", { name: "开启动画" }).click();
+  await page.locator("canvas.ready").waitFor();
+  assert.deepEqual(errors, []);
+
+  const touch = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  });
+  const touchLog = monitor(touch);
+  await touch.goto(home);
+  await touch.locator("canvas.ready").waitFor({ timeout: 14000 });
+  await touch.touchscreen.tap(35, 494);
+  await touch.waitForTimeout(450);
+  await touch.screenshot({ path: folder + "/touch-left.png" });
+  await touch.touchscreen.tap(366, 512);
+  await touch.waitForTimeout(450);
+  await touch.screenshot({ path: folder + "/touch-right.png" });
+  await touch.locator(".tricks button").nth(1).tap();
+  await touch.waitForTimeout(870);
+  await touch.screenshot({ path: folder + "/touch-heart.png" });
+  assert.deepEqual(touchLog.errors, []);
+
+  const fallback = await browser.newPage();
+  const log = monitor(fallback);
+  await fallback.addInitScript(() => {
+    Object.defineProperty(
+      HTMLCanvasElement.prototype,
+      "transferControlToOffscreen",
+      { value: undefined },
+    );
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, options) {
+      return type === "webgl2" ? null : context.call(this, type, options);
+    };
+  });
+  await fallback.goto(home);
+  await fallback.waitForFunction(
+    () => document.querySelectorAll(".tricks button").length === 3,
   );
+  await fallback.locator(".tricks button").first().click();
+  assert.match(
+    await fallback.locator(".robot-tap img").getAttribute("src"),
+    /wave.webp/,
+  );
+  assert.deepEqual(log.errors, []);
+  console.log(
+    "PASS · time boundaries, reset, 6 linked marks, portrait, motion preference, WebGL fallback, pointer, keyboard, drag, pause/resume and touch",
+  );
+} finally {
+  await browser.close();
 }
-await page.emulateMedia({ reducedMotion: "reduce" });
-assert.equal(
-  await page
-    .locator(".portrait-link")
-    .evaluate((e) => getComputedStyle(e).transitionDuration),
-  "0s",
-);
-assert.deepEqual(errors, []);
-await browser.close();
-console.log(
-  "PASS: time boundaries, manual toggle/reset, images, institution links, mobile layout, reduced motion",
-);
