@@ -9,13 +9,20 @@
       const theme = hour >= 8 && hour < 20 ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
       document.documentElement.style.colorScheme = theme;
-      const scenery = document.createElement("link");
-      scenery.rel = "preload";
-      scenery.as = "image";
-      scenery.fetchPriority = "high";
-      scenery.href =
-        theme === "light" ? "/images/day.webp" : "/images/night.webp";
-      document.head.appendChild(scenery);
+      if (!location.hash || location.hash === "#home") {
+        const light = theme === "light";
+        for (const path of [
+          light ? "day.webp" : "night.webp",
+          light ? "xq/still.webp" : "xq/dark.webp",
+          "xiuqi-portrait.webp",
+        ]) {
+          const link = document.createElement("link");
+          link.rel = "preload";
+          link.as = "image";
+          link.href = "/images/" + path;
+          document.head.appendChild(link);
+        }
+      }
       document.querySelector('meta[name="theme-color"]').content =
         theme === "dark" ? "#050f21" : "#ffffff";
       try {

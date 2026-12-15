@@ -4,12 +4,14 @@ import {
   folder,
   decodeImages,
   monitor,
+  timeout,
 } from "./browser.mjs";
 import assert from "node:assert/strict";
 
 const browser = await openBrowser();
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
+  page.setDefaultTimeout(Math.max(30000, timeout));
   const { errors } = monitor(page);
   for (const [width, height, lang, theme] of [
     [1440, 900, "zh", "light"],

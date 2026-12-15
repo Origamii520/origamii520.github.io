@@ -2,6 +2,8 @@ import { chromium, webkit } from "playwright";
 import fs from "node:fs/promises";
 
 export const home = process.argv[2] || "http://127.0.0.1:4173/";
+// Remote video buffering can exceed the local preview's time budget.
+export const timeout = home.startsWith("https://") ? 90_000 : 12_000;
 export const isWebkit = process.env.PORTFOLIO_BROWSER === "webkit";
 export const folder = ".local/qa/" + (isWebkit ? "webkit" : "chromium");
 

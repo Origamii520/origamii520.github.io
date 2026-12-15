@@ -5,6 +5,7 @@ import {
   folder,
   monitor,
   decodeImages,
+  timeout,
 } from "./browser.mjs";
 
 const browser = await openBrowser();
@@ -13,7 +14,7 @@ try {
     viewport: { width: 1280, height: 900 },
     reducedMotion: "reduce",
   });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(timeout);
   const { errors } = monitor(page);
   for (const [hour, minute, expected] of [
     [7, 59, "dark"],
@@ -98,9 +99,10 @@ try {
     hasTouch: true,
     viewport: { width: 390, height: 844 },
   });
+  touch.setDefaultTimeout(Math.max(14000, timeout));
   const touchLog = monitor(touch);
   await touch.goto(home);
-  await touch.locator("canvas.ready").waitFor({ timeout: 14000 });
+  await touch.locator("canvas.ready").waitFor();
   await touch.touchscreen.tap(35, 494);
   await touch.waitForTimeout(450);
   await touch.screenshot({ path: folder + "/touch-left.png" });
@@ -113,6 +115,7 @@ try {
   assert.deepEqual(touchLog.errors, []);
 
   const fallback = await browser.newPage();
+  fallback.setDefaultTimeout(timeout);
   const log = monitor(fallback);
   await fallback.addInitScript(() => {
     Object.defineProperty(
@@ -135,8 +138,32 @@ try {
     /wave.webp/,
   );
   assert.deepEqual(log.errors, []);
+
+  // The project viewer should not download the renderer off screen.
+  const direct = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+  });
+  direct.setDefaultTimeout(timeout);
+  const directLog = monitor(direct);
+  const renderers = [];
+  direct.on("request", (r) => {
+    if (/\/(worker|stage|three-core)-[^/]+\.js$/.test(r.url()))
+      renderers.push(r.url());
+  });
+  await direct.goto(new URL("#project-tracking", home).href, {
+    waitUntil: "networkidle",
+  });
+  assert.equal(
+    await direct.locator(".poster img").getAttribute("src"),
+    "/images/tracking.webp",
+  );
+  assert.deepEqual(renderers, []);
+  assert.equal(await direct.locator("canvas.ready").count(), 0);
+  await direct.locator("header .brand").click();
+  await direct.locator("canvas.ready").waitFor();
+  assert.deepEqual(directLog.errors, []);
   console.log(
-    "PASS · time boundaries, reset, 6 linked marks, portrait, motion preference, WebGL fallback, pointer, keyboard, drag, pause/resume and touch",
+    "PASS · time boundaries, reset, 6 linked marks, portrait, motion preference, WebGL fallback, pointer, keyboard, drag, pause/resume, touch and deferred rendering",
   );
 } finally {
   await browser.close();

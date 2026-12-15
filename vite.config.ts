@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Split the renderer and geometry for both the worker and the compatibility
-// path. Only one of these two entry points is requested by a browser.
+// Vite preloads the two modules of the main-thread fallback in parallel.
+// Keep the worker self-contained to avoid a second round trip in the worker.
 function manualChunks(id: string) {
   if (id.endsWith("/three/build/three.core.js")) return "three-core";
 }
@@ -36,5 +36,5 @@ export default defineConfig({
   ],
   base: "/",
   build: { rollupOptions: { output: { manualChunks } } },
-  worker: { format: "es", rollupOptions: { output: { manualChunks } } },
+  worker: { format: "es" },
 });

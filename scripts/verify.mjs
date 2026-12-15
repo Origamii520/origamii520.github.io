@@ -1,11 +1,11 @@
-import { openBrowser, home, monitor, folder } from "./browser.mjs";
+import { openBrowser, home, monitor, folder, timeout } from "./browser.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 
 const browser = await openBrowser();
 try {
   const page = await browser.newPage({ reducedMotion: "reduce" });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(timeout);
   const { errors, videos } = monitor(page);
   await page.clock.setFixedTime(new Date(2026, 9, 30, 21, 0));
   await page.goto(home, { waitUntil: "networkidle" });

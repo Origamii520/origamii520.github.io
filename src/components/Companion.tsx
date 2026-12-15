@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import type { Lang } from "../data/projects";
 import type { Trick } from "../robot/frame";
-import type { animate } from "../robot/motion";
+import { animate } from "../robot/motion";
 
 const tricks = [
   { id: "wave", icon: Hand, zh: "挥手", en: "Wave" },
@@ -72,27 +72,30 @@ export function Companion({
       else setFailed(true);
     };
     element.addEventListener("webglcontextlost", fallback);
-    // Never block the first paint on WebGL initialization.
-    const start = window.setTimeout(() => {
-      import("../robot/motion")
-        .then(({ animate }) => {
-          if (!active) return;
-          engine.current = animate(
-            element,
-            theme.current,
-            mainThread,
-            () => {
-              if (active) setReady(true);
-            },
-            fallback,
-            () => setAction(null),
-          );
-        })
-        .catch(fallback);
-    }, 120);
+    // Only fetch the renderer when XQ is in view. A visitor
+    // opening a project link can play the demo without loading Three.js.
+    const start = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !active || engine.current) return;
+      start.disconnect();
+      try {
+        engine.current = animate(
+          element,
+          theme.current,
+          mainThread,
+          () => {
+            if (active) setReady(true);
+          },
+          fallback,
+          () => setAction(null),
+        );
+      } catch {
+        fallback();
+      }
+    });
+    start.observe(element);
     return () => {
       active = false;
-      window.clearTimeout(start);
+      start.disconnect();
       element.removeEventListener("webglcontextlost", fallback);
       engine.current?.dispose();
       engine.current = undefined;
