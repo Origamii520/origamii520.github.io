@@ -38,14 +38,32 @@ function keyFor(film: Recording, time: number) {
   return i;
 }
 
-const leads = new Map<string, Promise<Response>>();
+interface Lead {
+  response: Promise<Response>;
+  claim?: (signal: AbortSignal) => void;
+}
+const leads = new Map<string, Lead>();
 async function download(
   path: string,
   signal: AbortSignal,
   priority: RequestPriority,
+  offset = 0,
 ) {
-  const response = await fetch(path, { signal, priority });
+  const response = await fetch(path, {
+    signal,
+    priority,
+    headers: offset ? { Range: "bytes=" + offset + "-" } : undefined,
+  });
   if (!response.ok) throw new Error("Segment unavailable");
+  // Never append a duplicate prefix into a partially decoded fragment.
+  if (
+    offset &&
+    (response.status !== 206 ||
+      !response.headers
+        .get("content-range")
+        ?.startsWith("bytes " + offset + "-"))
+  )
+    throw new Error("Invalid resume offset");
   return response;
 }
 
@@ -55,17 +73,29 @@ export function prime(id: string) {
   const film = __STREAMS__[id];
   if (!canStream(film) || metered() || leads.has(id) || document.hidden) return;
   const lifetime = new AbortController();
-  const timeout = setTimeout(() => lifetime.abort(), 12000);
-  const lead = download(url(film, 0), lifetime.signal, "high");
+  function cancel() {
+    if (leads.get(id) !== lead) return;
+    leads.delete(id);
+    lifetime.abort();
+  }
+  const timeout = window.setTimeout(cancel, 12000);
+  const lead: Lead = {
+    response: download(url(film, 0), lifetime.signal, "high"),
+    // Once playback starts its idle deadline owns the transfer. A preview's
+    // original expiry must never cut off an actively streaming response.
+    claim(signal) {
+      clearTimeout(timeout);
+      signal.addEventListener("abort", cancel, { once: true });
+    },
+  };
   leads.set(id, lead);
-  // Drain one branch while preserving the other. A click partway through a
-  // download can read the available bytes immediately, without a second fetch.
-  void lead
+  void lead.response
     .then(async (response) => {
       const data = await response.clone().arrayBuffer();
-      leads.set(id, Promise.resolve(new Response(data)));
+      if (leads.get(id) === lead)
+        leads.set(id, { response: Promise.resolve(new Response(data)) });
     })
-    .catch(() => leads.delete(id))
+    .catch(cancel)
     .finally(() => clearTimeout(timeout));
 }
 
@@ -142,14 +172,15 @@ export function attachVideo(
   }
   function progressive() {
     if (stopped || native) return;
+    // Zero is a real seek target, including when a later chapter opened first.
+    const here = el.readyState ? el.currentTime : at;
     native = true;
     release();
-    const here = el.currentTime || at;
     if (here > 0)
       el.addEventListener(
         "loadedmetadata",
         () => {
-          el.currentTime = here;
+          if (!el.seeking && !el.currentTime) el.currentTime = here;
         },
         { once: true, signal },
       );
@@ -186,29 +217,36 @@ export function attachVideo(
   async function read(
     i: number,
     job: AbortSignal,
-    touch: () => void,
+    touch: (count?: number) => void,
+    offset: number,
     early?: Promise<Response | undefined>,
   ) {
-    const cached =
-      i === 0 ? await leads.get(id)?.catch(() => undefined) : undefined;
+    const lead = i === 0 && !offset ? leads.get(id) : undefined;
+    lead?.claim?.(job);
+    const cached = lead && (await lead.response.catch(() => undefined));
+    const warm = cached?.clone() ?? (await early);
     job.throwIfAborted();
     const response =
-      cached?.clone() ??
-      (await early) ??
-      (await download(url(film, i), job, el.readyState < 3 ? "high" : "auto"));
+      warm ??
+      (await download(
+        url(film, i),
+        job,
+        el.readyState < 3 ? "high" : "auto",
+        offset,
+      ));
     touch();
     if (!response.body) {
       await append(await response.arrayBuffer(), job);
       return;
     }
     const reader = response.body.getReader();
-    // Feed each network chunk to the decoder without waiting for the entire
-    // response. The media contains short interleaved runs of audio and video.
+    // Track only bytes accepted by the decoder. An interrupted connection
+    // can then resume the same fragment without replacing the media element.
     for (;;) {
       const part = await reader.read();
       if (part.done) break;
-      touch();
       await append(part.value, job);
+      touch(part.value.byteLength);
     }
   }
   function ahead(time: number) {
@@ -232,27 +270,44 @@ export function attachVideo(
     const queued = upcoming?.index === i ? upcoming : undefined;
     if (!queued) cancelAhead();
     upcoming = undefined;
-    const controller = (request = queued?.controller ?? new AbortController());
-    // Watch for idle connections. A slow but progressing response is valid.
-    let timeout: number;
-    const touch = () => {
-      clearTimeout(timeout);
-      timeout = window.setTimeout(() => {
-        if (request === controller) progressive();
-      }, 18000);
-    };
-    touch();
-    void read(i, controller.signal, touch, queued?.result)
-      .then(() => {
-        if (controller.signal.aborted) return;
-        loading = -1;
-        next = i + 1;
-        pump();
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) progressive();
-      })
-      .finally(() => clearTimeout(timeout));
+    let received = 0;
+    function transfer(retry: boolean) {
+      const early = retry ? undefined : queued;
+      const controller = (request = early?.controller ?? new AbortController());
+      let timeout: number;
+      function recover() {
+        if (
+          controller.signal.aborted ||
+          request !== controller ||
+          native ||
+          stopped
+        )
+          return;
+        controller.abort();
+        if (retry || buffer?.updating) progressive();
+        else {
+          cancelAhead();
+          transfer(true);
+        }
+      }
+      function touch(bytes = 0) {
+        received += bytes;
+        clearTimeout(timeout);
+        // Reset on progress, even if a full fragment takes many seconds.
+        timeout = window.setTimeout(recover, retry ? 12000 : 9000);
+      }
+      touch();
+      void read(i, controller.signal, touch, received, early?.result)
+        .then(() => {
+          if (controller.signal.aborted) return;
+          loading = -1;
+          next = i + 1;
+          pump();
+        })
+        .catch(recover)
+        .finally(() => clearTimeout(timeout));
+    }
+    transfer(false);
   }
   function jump() {
     if (!buffer || native || stopped) return;

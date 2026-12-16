@@ -34,6 +34,8 @@ The complete narrated Go2 mapping film runs for 2 minutes and 59 seconds. The ap
 
 Both builds also run `scripts/prepare-streams.mjs` to remux the four 90-second clips and the complete film. It copies their original audio and video samples into short fragments under `public/streams/`. Its format checks target these specific AVC and AAC exports. The generated directories and local index stay out of Git. On the initial home screen, the site downloads no video. A nearby poster, pointer or keyboard focus may prepare a small opening segment. Data Saver and reported 2G skip speculative requests. Playback requests the relevant keyframe group, stops obsolete work on a switch or seek, and falls back to the source MP4 if Media Source Extensions or the fragments are unavailable.
 
+Once a visitor presses play, the opening request can run past the preview timeout while data keeps arriving. After an interruption, the player makes one retry at the first missing byte. It checks the returned range before appending more data. If the server cannot resume, the native player takes over at the selected time, including a jump back to the opening chapter.
+
 For the four earlier 90-second project excerpts, use Python 3 with FFmpeg and ffprobe on PATH.
 
 python scripts/process-videos.py --source "PATH_TO_ORIGINAL_PROJECTS"
@@ -51,12 +53,14 @@ npm run lint
 npm run build
 npm run verify
 npm run verify:startup
+npm run verify:recovery
 npm run verify:profile
 npm run verify:xq
 npm run verify:map
 npm run verify:visual
 PORTFOLIO_BROWSER=webkit npm run verify
 PORTFOLIO_BROWSER=webkit npm run verify:startup
+PORTFOLIO_BROWSER=webkit npm run verify:recovery
 PORTFOLIO_BROWSER=webkit npm run verify:profile
 PORTFOLIO_BROWSER=webkit npm run verify:xq
 PORTFOLIO_BROWSER=webkit npm run verify:map

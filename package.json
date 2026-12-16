@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "verify": "node scripts/verify.mjs",
     "verify:startup": "node scripts/verify-startup.mjs",
+    "verify:recovery": "node scripts/verify-recovery.mjs",
     "verify:grid": "node --experimental-strip-types --test scripts/grid.test.mjs",
     "verify:map": "node scripts/verify-mapping.mjs",
     "verify:profile": "node scripts/verify-personalization.mjs",
