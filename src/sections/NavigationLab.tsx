@@ -18,14 +18,38 @@ function LabStage({
   filmOpen: boolean;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  const anchor = useRef<number | null>(null);
   const [Workshop, ready] = useState<WorkshopType | null>(null);
   const [failed, mark] = useState(false);
+  useLayoutEffect(() => {
+    if (!Workshop || anchor.current === null) return;
+    // Some engines already anchor the visible text. Compensate only for
+    // the remaining movement, before the first paint of the live map.
+    const dy = holder.current!.getBoundingClientRect().bottom - anchor.current;
+    anchor.current = null;
+    if (Math.abs(dy) >= 1) window.scrollBy({ top: dy, behavior: "instant" });
+  }, [Workshop]);
   useEffect(() => {
     let alive = true;
+    let pending = 0;
     const load = () => {
       void import("../mapping/Workshop").then(
         (module) => {
-          if (alive) ready(() => module.default);
+          // A fast flick can pass the entire placeholder before the chunk
+          // arrives. Never interrupt momentum to replace an offscreen map.
+          let lastY: number | undefined;
+          const reveal = () => {
+            if (!alive) return;
+            const bottom = holder.current!.getBoundingClientRect().bottom;
+            if (bottom <= 0 && lastY !== scrollY) {
+              lastY = scrollY;
+              pending = window.setTimeout(reveal, 96);
+              return;
+            }
+            if (bottom <= 0) anchor.current = bottom;
+            ready(() => module.default);
+          };
+          reveal();
         },
         () => {
           if (alive) mark(true);
@@ -49,6 +73,7 @@ function LabStage({
     }
     return () => {
       alive = false;
+      clearTimeout(pending);
       observer?.disconnect();
     };
   }, []);

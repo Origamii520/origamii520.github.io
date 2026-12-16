@@ -309,6 +309,18 @@ try {
       );
     }
     if (mobile && !isWebkit) await swipe(page);
+    // Hold the map until after a fast visitor reaches the footer. Larger
+    // text makes the real task taller than its estimated loading space.
+    const map = Promise.withResolvers();
+    if (mobile) {
+      await page.route("**/assets/Workshop-*.js", async (route) => {
+        await map.promise;
+        await route.continue();
+      });
+      await page.addStyleTag({
+        content: ".mission-card > p {font-size:24px;line-height:1.9}",
+      });
+    }
     let corner;
     for (const id of [
       "experience",
@@ -328,8 +340,24 @@ try {
       corner = pos;
       await visible(page, tap);
     }
-    await attention(page, tap, mobile);
     const back = page.locator("footer .text-link");
+    if (mobile) {
+      const placeholder = await page.locator(".lab-loading").boundingBox();
+      const before = (await back.boundingBox()).y;
+      map.resolve();
+      await page.waitForSelector(".mission-line");
+      const live = await page.locator(".workshop").boundingBox();
+      assert.ok(live.height - placeholder.height > 45);
+      const after = (await back.boundingBox()).y;
+      assert.ok(
+        Math.abs(after - before) <= 1.5,
+        JSON.stringify({ before, after }),
+      );
+      console.log(
+        "PASS · stable reading position when a late map grows above the viewport",
+      );
+    }
+    await attention(page, tap, mobile);
     assert.ok(
       await back.evaluate((el) => {
         const r = el.getBoundingClientRect();
