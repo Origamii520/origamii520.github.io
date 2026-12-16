@@ -263,14 +263,24 @@ try {
         type,
         touchPoints: x === undefined ? [] : [{ x, y, id: 1 }],
       });
-    const y = await phone.evaluate(() => scrollY);
+    // A late font above the viewport can change scrollY while the browser
+    // keeps the visible contact section exactly still. Check both edges.
+    const contactPosition = () =>
+      phone.locator("#contact").evaluate((section) => [
+        section.getBoundingClientRect().top,
+        document.documentElement.scrollHeight - scrollY - innerHeight,
+      ]);
+    const beforeDrag = await contactPosition();
     await touch("touchStart", corner.x, corner.y);
-    for (let i = 1; i <= 12; i++)
+    for (let i = 1; i <= 12; i++) {
+      if (i === 6)
+        await phone.evaluate(() => dispatchEvent(new Event("pageshow")));
       await touch(
         "touchMove",
         corner.x + ((70 - corner.x) * i) / 12,
         corner.y + ((144 - corner.y) * i) / 12,
       );
+    }
     await touch("touchEnd");
     await phone.waitForTimeout(500);
     const moved = await centre(phone);
@@ -278,7 +288,8 @@ try {
       moved.x < 90 && moved.y < 300 && moved.reachable,
       JSON.stringify(moved),
     );
-    assert.equal(await phone.evaluate(() => scrollY), y);
+    assert.deepEqual(await contactPosition(), beforeDrag);
+    const y = await phone.evaluate(() => scrollY);
     await touch("touchStart", 202, 265);
     for (let i = 0; i < 9; i++) await touch("touchMove", 202, 280 + i * 28);
     await touch("touchEnd");

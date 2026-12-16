@@ -188,7 +188,10 @@ export function flight(
     if (paused && !force) return;
     const scroll = window.scrollY;
     const t = paused ? 0 : clamp((scroll - start) / (end - start), 0, 1);
-    if (!force && t === 1 && view.docked) {
+    if (t === 1 && view.docked && (!force || dragging)) {
+      // Late fonts and pageshow can remeasure the studio mid-drag. Refresh
+      // the transform against the new anchor without dropping the pointer.
+      if (force) paint(view.x, view.y, view.bank);
       check();
       return;
     }
