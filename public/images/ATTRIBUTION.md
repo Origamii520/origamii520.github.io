@@ -14,6 +14,8 @@ All institutional marks belong to their respective owners and identify linked ed
 
 ## December 2026 update
 
+- Responsive AVIF and compact WebP copies and inline previews use the same approved mountain scenes, portrait, XQ rendering, demonstration frames and cover art listed here.
+
 - spirit-ai.png is the unaltered Spirit AI icon from https://www.spirit-ai.com/-/icon.png. It identifies the employer and links to its public website.
 - moz1.webp and moz2.webp are resized public product illustrations from https://www.spirit-ai.com/assets/products/product-moz1-pose.webp and https://www.spirit-ai.com/assets/products/product-moz2-pose.webp. They illustrate the linked platforms. Spirit AI retains the rights to the marks and product images. They are separate from the personal engineering demonstrations.
 - day.webp and night.webp are original AI-generated alpine background artwork prepared for this site. They depict no actual work site.

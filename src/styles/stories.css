@@ -321,10 +321,40 @@
   border-radius: 22px;
   background: var(--soft);
 }
-.stills img {
+.stills {
+  aspect-ratio: 800/443;
+}
+.still {
+  position: absolute;
+  inset: 0;
+  background: var(--still) center / cover;
+  opacity: 0;
+  transition: opacity 180ms var(--ease);
+  pointer-events: none;
+}
+.still[aria-hidden="false"] {
+  opacity: 1;
+}
+.still picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.still img {
   object-fit: cover;
   width: 100%;
-  aspect-ratio: 800/443;
+  height: 100%;
+  color: transparent;
+}
+.still-robot {
+  --still: url("../images/go2-preview.webp");
+}
+.still-perception {
+  --still: url("../images/perception-preview.webp");
+}
+.still-simulation,
+.demo[data-film="simulation"] {
+  --still: url("../images/mujoco-preview.webp");
 }
 .stills::after {
   content: "";

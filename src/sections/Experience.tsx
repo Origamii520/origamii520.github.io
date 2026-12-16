@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useLayoutEffect, useRef } from "react";
 import {
   BookOpen,
   ChevronRight,
@@ -58,6 +58,30 @@ function Model({ n, active }: { n: number; active: boolean }) {
   const item = roles[n];
   const [loaded, setLoaded] = useState(false);
   const [fallback, setFallback] = useState(false);
+  const imageRef = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    if (!image) return;
+    let live = true;
+    const reveal = () => {
+      if (!image.naturalWidth) {
+        setFallback(true);
+        return;
+      }
+      void image
+        .decode()
+        .catch(() => {})
+        .then(() => {
+          if (live && image.naturalWidth) setLoaded(true);
+        });
+    };
+    if (image.complete) reveal();
+    else image.addEventListener("load", reveal, { once: true });
+    return () => {
+      live = false;
+      image.removeEventListener("load", reveal);
+    };
+  }, [fallback]);
   return (
     <span
       aria-hidden={!active}
@@ -91,13 +115,7 @@ function Model({ n, active }: { n: number; active: boolean }) {
         loading="eager"
         decoding="async"
         fetchPriority="low"
-        onLoad={(event) => {
-          const image = event.currentTarget;
-          void image.decode().then(
-            () => setLoaded(true),
-            () => setLoaded(image.naturalWidth > 0),
-          );
-        }}
+        ref={imageRef}
       />
     </span>
   );

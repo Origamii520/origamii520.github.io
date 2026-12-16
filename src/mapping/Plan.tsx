@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type PointerEvent } from "react";
+import { memo, useMemo, useRef, useState, type PointerEvent } from "react";
 import * as g from "./grid";
 import type { Scene } from "./lessons";
 import type { Mission } from "./lessons";
@@ -311,6 +311,10 @@ const Walls = memo(function Walls() {
   );
 });
 
+const directions = Array.from({ length: 84 }, (_, j) => {
+  const angle = (j * Math.PI) / 42;
+  return { dx: Math.cos(angle), dy: Math.sin(angle) };
+});
 function Beams({
   x,
   y,
@@ -328,9 +332,7 @@ function Beams({
   const X = fmt(x * 20),
     Y = fmt(y * 20);
   for (let j = 0; j < 84; j++) {
-    const angle = (j * Math.PI) / 42;
-    const dx = Math.cos(angle),
-      dy = Math.sin(angle);
+    const { dx, dy } = directions[j];
     let d = 0.4;
     while (
       d < range &&
@@ -501,6 +503,7 @@ export function Plan({
     at = Math.floor(travel);
   const origin = moving ? route[at] : scene.robot;
   const map = moving && scene.observations ? scene.observations[at] : scene.map;
+  const fog = useMemo(() => pathFor(map, g.unknown), [map]);
   const a = g.cell(origin ?? g.start);
   const b = g.cell((moving ? route[at + 1] : route[1]) ?? origin ?? g.start);
   const fraction = travel - at,
@@ -554,7 +557,7 @@ export function Plan({
         (drawing && enabled ? " draw-plan" : "")
       }
       role={enabled ? "application" : "img"}
-      tabIndex={enabled ? 0 : undefined}
+      {...{ tabindex: enabled ? 0 : undefined }}
       aria-label={
         enabled && index === 2 && step === 1
           ? z
@@ -646,12 +649,8 @@ export function Plan({
       <Architecture />
       <g clipPath="url(#room-clip)">
         <Cabinet moved={moved} />
-        {index <= 1 && (
-          <path d={pathFor(map, g.unknown)} fill="var(--fog)" opacity=".88" />
-        )}
-        {index >= 2 && (
-          <path d={pathFor(map, g.unknown)} fill="url(#pending)" />
-        )}
+        {index <= 1 && <path d={fog} fill="var(--fog)" opacity=".88" />}
+        {index >= 2 && <path d={fog} fill="url(#pending)" />}
         {index === 2 && (step === 1 || step === 2) && !moving && (
           <rect
             {...shape(g.oldCabinet)}
@@ -754,7 +753,7 @@ export function Plan({
           />
         </g>
       )}
-      {trace && (
+      {trace.length > 0 && (
         <g fill="none" strokeLinecap="round" strokeLinejoin="round">
           <polyline points={trace} stroke="var(--floor)" strokeWidth="9" />
           <polyline
@@ -793,7 +792,9 @@ export function Plan({
           )}
         </g>
       )}
-      {origin !== null && <Go2 {...p} heading={heading} running={moving} />}
+      {origin !== null && (
+        <Go2 key="go2" {...p} heading={heading} running={moving} />
+      )}
       {draft.length > 0 &&
         index === 4 &&
         draft.map((n) => (

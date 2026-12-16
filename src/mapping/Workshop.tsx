@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  useCallback,
+} from "react";
 import {
   ArrowRight,
   Check,
@@ -136,7 +143,7 @@ function useJourney(filmOpen: boolean) {
     elapsed: number;
   } | null>(null);
   const active = progress !== null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active || paused || filmOpen) return;
     const background = () => {
       if (document.hidden) setPaused(true);
@@ -212,7 +219,7 @@ function Task({
   const [tool, setTool] = useState(saved?.tool ?? 2);
   const [undo, setUndo] = useState<Edits[]>(saved?.undo ?? []),
     [redo, setRedo] = useState<Edits[]>(saved?.redo ?? []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     work.set(index, { state, tool, undo, redo });
   }, [index, work, state, tool, undo, redo]);
   const [message, setMessage] = useState<Copy | null>(null);
@@ -233,6 +240,7 @@ function Task({
           Math.floor(progress * (scene.observations.length - 1))
         ]
       : scene.map;
+  const known = useMemo(() => g.percent(liveGrid), [liveGrid]);
   const badge = busy
     ? paused
       ? c("已暂停", "Paused")
@@ -447,7 +455,7 @@ function Task({
                   ? z
                     ? "会议室"
                     : "Meeting room"
-                  : (z ? "已知区域 " : "Mapped ") + g.percent(liveGrid) + "%"}
+                  : (z ? "已知区域 " : "Mapped ") + known + "%"}
           </span>
         </div>
         <Plan

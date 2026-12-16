@@ -59,3 +59,27 @@ This revision replaces the three diagnostic examples with five interactive exper
 - Lighthouse on a local production preview measured 97 for mobile performance and 100 for desktop performance. Accessibility, best practices and SEO scored 100 on both runs. These simulated measurements vary by run and device. They do not predict a particular visitor's network or frame rate.
 
 The checks use automated browsers and emulated phone viewports. Original video sources, internal documents and local QA captures remain outside the published files.
+
+## 2026-12-16 · Faster first visit and playback
+
+The baseline was `f4878c2`. Both builds ran on the same local gzip and byte-range server with a fresh Chromium context at 1440 × 900. The network emulation used a 200 KiB/s download rate and 200 ms latency. Each column below is the median of three cold runs. The script moves the pointer at the hero, waits for the first XQ render, visits each gallery view in order, then clicks through the five recordings as soon as each produces a frame. This intentionally includes contention from quick scrolling.
+
+| Event | Baseline | Updated |
+| --- | ---: | ---: |
+| First contentful paint | 1,952 ms | 336 ms |
+| XQ canvas ready | 3,961 ms | 457 ms |
+| Physical Go2 still | 29 ms | 25 ms |
+| Perception still | 414 ms | 37 ms |
+| Simulation still | 570 ms | 22 ms |
+| Navigation video | 1,624 ms | 1,193 ms |
+| Tracking video | 2,138 ms | 557 ms |
+| Simulation video | 2,154 ms | 584 ms |
+| Sport video | 4,389 ms | 725 ms |
+| Map Lab film | 5,394 ms | 888 ms |
+
+The image timer ends after decode and the following animation frame. The 180 ms visual crossfade is independent. Video timing ends at the browser's first decoded-frame callback. The direct test mutes playback to isolate buffering from browser autoplay policy. The site keeps source audio enabled. The separate chapter test checks the player is unmuted.
+
+- The home content and its styles occupy the first 19.3 kB of the gzipped document. XQ's controller and renderer are present by 34.7 kB. The complete gzipped HTML is 70.5 kB, including the section previews. The main JavaScript module is 36.3 kB gzipped.
+- Local Lighthouse runs scored 99 for mobile performance and 100 for desktop performance. Both reported 100 for accessibility, best practices and SEO and 0 ms total blocking time. These are simulated lab readings. Network conditions, browser graphics initialization and device power policy can all affect actual visits.
+- Chromium and WebKit passed the layout, clock, input, mapping, media fallback, delayed-script and visual checks. The new startup test blocks the main application module and verifies XQ, gallery selection and the handoff to the chosen project. Separate playback checks covered all five recordings through the end, including the original narration and the two caption tracks on the Map Lab film.
+- The per-track SHA-256 hashes of the compressed audio and video packets matched the originals after reassembly. The generated fragments increase the Pages artifact size by roughly 45 MB. No generated video file is added to Git. The player requests only the parts needed to start, buffer ahead or seek. The native MP4 files remain available for fallback.

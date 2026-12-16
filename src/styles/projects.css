@@ -41,13 +41,28 @@
   overflow: hidden;
 }
 .demo video,
+.poster picture,
 .poster img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
+.demo[data-film="navigation"] {
+  --still: url("../images/navigation-preview.webp");
+}
+.demo[data-film="tracking"] {
+  --still: url("../images/tracking-preview.webp");
+}
+.demo[data-film="sport"] {
+  --still: url("../images/sport-preview.webp");
+}
+.demo[data-film],
+.poster[data-film] {
+  background: #0a1326 var(--still) center / cover;
+}
 .poster img {
+  color: transparent;
   transition: transform 0.65s var(--ease);
 }
 .poster::after {

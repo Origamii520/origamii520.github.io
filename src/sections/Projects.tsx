@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   BookOpen,
   Box,
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { c, projects, type Lang } from "../data/projects";
 import { research } from "../data/research";
+import { prime } from "../playback";
 import { VideoDemo } from "../components/VideoDemo";
 import { External, GitHub } from "../components/Identity";
 
@@ -32,12 +33,20 @@ function hashProject() {
   return projects.findIndex((p) => location.hash === "#project-" + p.id);
 }
 
-export function Projects({ lang }: { lang: Lang }) {
+export function Projects({
+  lang,
+  snapshot,
+}: {
+  lang: Lang;
+  snapshot?: boolean;
+}) {
   const [filter, setFilter] = useState("All");
-  const [active, setActive] = useState(() => Math.max(0, hashProject()));
+  const [active, setActive] = useState(() =>
+    snapshot ? 0 : Math.max(0, hashProject()),
+  );
   const project = projects[active];
   const z = lang === "zh";
-  useEffect(() => {
+  useLayoutEffect(() => {
     const jump = () => {
       const idx = hashProject();
       if (idx === -1) return;
@@ -129,6 +138,9 @@ export function Projects({ lang }: { lang: Lang }) {
                     <button
                       type="button"
                       className="clip"
+                      onPointerEnter={() => prime(p.id)}
+                      onFocus={() => prime(p.id)}
+                      onPointerDown={() => prime(p.id)}
                       aria-controls="case"
                       aria-pressed={active === i}
                       onClick={() => choose(i)}

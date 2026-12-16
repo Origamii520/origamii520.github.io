@@ -2,22 +2,15 @@ import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// Vite preloads the two modules of the main-thread fallback in parallel.
-// Keep the worker self-contained to avoid a second round trip in the worker.
-function manualChunks(id: string) {
-  if (id.endsWith("/three/build/three.core.js")) return "three-core";
-}
 export default defineConfig({
+  resolve: { alias: { "react-dom": "preact/compat", react: "preact/compat" } },
   plugins: [
     react(),
     {
       name: "portfolio-licenses",
       generateBundle() {
         const packages = [
-          "react",
-          "react-dom",
-          "scheduler",
-          "three",
+          "preact",
           "lucide-react",
           "@fontsource-variable/manrope",
           "@fontsource/instrument-serif",
@@ -35,6 +28,6 @@ export default defineConfig({
     },
   ],
   base: "/",
-  build: { rollupOptions: { output: { manualChunks } } },
+  define: { __STREAMS__: readFileSync(".local/streams.json", "utf8") },
   worker: { format: "es" },
 });

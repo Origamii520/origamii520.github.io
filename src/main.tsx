@@ -1,9 +1,29 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App";
 import "./styles/main.css";
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+
+const container = document.getElementById("root")!;
+if (container.hasChildNodes()) {
+  hydrateRoot(
+    container,
+    <StrictMode>
+      <App snapshot />
+    </StrictMode>,
+  );
+} else {
+  createRoot(container).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+  if (import.meta.env.DEV) {
+    void import("./robot/start").then(({ startCharacter }) => {
+      const mount = () => {
+        if (document.querySelector(".companion")) startCharacter();
+        else requestAnimationFrame(mount);
+      };
+      mount();
+    });
+  }
+}

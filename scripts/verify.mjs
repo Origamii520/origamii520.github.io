@@ -120,7 +120,9 @@ try {
   ].entries()) {
     await page.locator(".showcase button").nth(i).click();
     assert.equal(
-      await page.locator(".stills img").getAttribute("src"),
+      await page
+        .locator('.stills [aria-hidden="false"] img')
+        .getAttribute("src"),
       "/images/" + id + ".webp",
     );
   }
@@ -133,6 +135,10 @@ try {
     await page.getByRole("button", { name: label, exact: true }).click();
     assert.equal(await page.locator("#projects article").count(), count);
   }
+  await page
+    .locator(".stills img")
+    .evaluateAll((images) => Promise.all(images.map((i) => i.decode())));
+  assert.equal(await page.locator(".stills img").count(), 3);
   const playback = [];
   const ids = ["navigation", "tracking", "simulation", "sport"];
   assert.equal(videos.length, 0);

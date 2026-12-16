@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, type Group } from "three";
+import { Mat4 as Matrix4, Vec3 as Vector3, type Joint as Group } from "./math";
 import type { makeRobot } from "./model";
 
 import type { Frame } from "./frame";
@@ -15,7 +15,6 @@ const hold = (
   down: number,
   end: number,
 ) => ease((t - start) / (up - start)) * (1 - ease((t - down) / (end - down)));
-const down = new Vector3(0, -1, 0);
 const axis = new Vector3(),
   mid = new Vector3(),
   delta = new Vector3();
@@ -43,12 +42,9 @@ function solve(
   mid.copy(origin).addScaledVector(axis, along).addScaledVector(pole, bend);
   end.copy(origin).addScaledVector(axis, d);
   a.position.copy(origin);
-  a.quaternion.setFromUnitVectors(
-    down,
-    delta.subVectors(mid, origin).normalize(),
-  );
+  a.pointDownAt(delta.subVectors(mid, origin).normalize());
   b.position.copy(mid);
-  b.quaternion.setFromUnitVectors(down, delta.subVectors(end, mid).normalize());
+  b.pointDownAt(delta.subVectors(end, mid).normalize());
 }
 
 const from = new Vector3(),
@@ -57,8 +53,7 @@ const from = new Vector3(),
   pole = new Vector3();
 const finger = new Vector3(),
   normal = new Vector3(),
-  across = new Vector3(),
-  basis = new Matrix4();
+  across = new Vector3();
 const transform = new Matrix4();
 
 export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
@@ -105,9 +100,9 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
   );
   const blink = hold(s % 4.3, 2.63, 2.72, 2.76, 2.892);
   eyes(x, y, blink, wave > 0.34 || heart > 0.55 || bow > 0.46);
-  stain.material.color.set(dark ? 0x01040d : 0x2b4063);
+  stain.material.setColor(dark ? 0x01040d : 0x2b4063);
   stain.material.opacity = dark ? 0.87 : 0.35;
-  bounce.material.color.set(dark ? 0x5289ec : 0x294774);
+  bounce.material.setColor(dark ? 0x5289ec : 0x294774);
   bounce.material.opacity = dark ? 0.35 : 0.135;
   for (const { origin, ankle, thigh, shin, contact, ao } of legs) {
     from.copy(origin).applyMatrix4(hips.matrix);
@@ -120,8 +115,8 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
       0.627,
       0.644,
     );
-    contact.material.color.set(dark ? 0x000109 : 0x122243);
-    ao.material.color.set(dark ? 0x000114 : 0x203962);
+    contact.material.setColor(dark ? 0x000109 : 0x122243);
+    ao.material.setColor(dark ? 0x000114 : 0x203962);
   }
 
   for (const { s: side, base, upper, lower, origin, fingers } of arms) {
@@ -176,12 +171,10 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
     // Interpolate the angle rather than a mix of opposing vectors, so a
     // sweep from above to below never flips the wrist through zero.
     finger.set(side * cos(pitch), sin(pitch), depth);
-    finger.applyAxisAngle(down, yaw * point).normalize();
+    finger.rotateY(-yaw * point).normalize();
     across.crossVectors(finger, normal).normalize();
     normal.crossVectors(across, finger);
-    base.quaternion.setFromRotationMatrix(
-      basis.makeBasis(across, finger, normal),
-    );
+    base.setBasis(across, finger, normal);
     fingers.forEach(({ link, tip }, i) => {
       const thumb = i === 4;
       const bend = thumb

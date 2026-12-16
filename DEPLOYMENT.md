@@ -33,6 +33,7 @@ git push origin main
 Each push to main runs npm ci, lint and TypeScript/Vite build; the workflow uploads dist and deploys it with pages:write and id-token:write. Inspect GitHub Actions for the exact pushed commit. After success, run:
 
 node scripts/verify.mjs https://origamii520.github.io/
+node scripts/verify-startup.mjs https://origamii520.github.io/
 node scripts/verify-mapping.mjs https://origamii520.github.io/
 node scripts/verify-personalization.mjs https://origamii520.github.io/
 

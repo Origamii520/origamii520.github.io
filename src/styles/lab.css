@@ -120,6 +120,7 @@
   border-radius: 14px;
 }
 .film-cover {
+  background: url("../images/film-preview.webp") center / cover;
   display: block;
   position: relative;
   isolation: isolate;

@@ -7,7 +7,8 @@ header {
     box-shadow 0.26s;
 }
 header.scrolled,
-header.expanded {
+header.expanded,
+html[data-open] header {
   background: rgb(var(--paper-rgb) / 0.9);
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
@@ -482,7 +483,8 @@ nav a:hover::after {
     padding: 12px var(--edge) 22px;
     box-shadow: 0 20px 30px #00102616;
   }
-  nav.open {
+  nav.open,
+  html[data-open] nav {
     display: grid;
     gap: 0;
     grid-template-columns: 1fr 1fr;
@@ -865,4 +867,38 @@ nav a:hover::after {
   .hero .identity:lang(en) {
     gap: 13px;
   }
+}
+
+/* A small pose and a photographic preview are in the document itself. */
+.robot-tap:not(.live, .has-pose)::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 147.059%;
+  height: 106.383%;
+  transform: translate(-50%, -50%);
+  background: url("../images/xq-preview.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+[data-theme="dark"] .robot-tap::before {
+  filter: brightness(0.88);
+}
+.robot-tap img[hidden] {
+  display: none;
+}
+.hero-portrait {
+  background:
+    url("../images/portrait-preview.webp") center 17% / cover no-repeat
+      content-box,
+    white;
+}
+.hero-portrait img {
+  color: transparent;
+}
+.landscape {
+  background-image: var(--sky), url("../images/day-preview.webp");
+}
+[data-theme="dark"] .landscape {
+  background-image: var(--sky), url("../images/night-preview.webp");
 }

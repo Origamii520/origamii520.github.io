@@ -1,12 +1,9 @@
 import {
-  Group,
-  MeshBasicMaterial,
-  PlaneGeometry,
-  SphereGeometry,
-  Vector3,
-  type Material,
-  type Object3D,
-} from "three";
+  Joint as Group,
+  type Joint as Object3D,
+  Vec3 as Vector3,
+} from "./math";
+import { Finish, type Finish as Material, plane, sphere } from "./surface";
 import {
   box,
   canvasMap,
@@ -31,7 +28,7 @@ function enamel() {
     black: finish(0x0b1120, 0.23, 0.24),
     glass: finish(0x040a18, 0.219, 0.375),
     blue: finish(0x1648dd, 0.32, 0.22),
-    led: new MeshBasicMaterial({ color: 0x3cdeff, toneMapped: false }),
+    led: new Finish({ color: 0x3cdeff }),
   };
 }
 type Palette = ReturnType<typeof enamel>;
@@ -49,7 +46,7 @@ function vertical(
 }
 
 function ball(base: Object3D, m: Material, r: number, x = 0, y = 0, z = 0) {
-  return part(base, new SphereGeometry(r, 24, 16), m, x, y, z);
+  return part(base, sphere(r), m, x, y, z);
 }
 
 // A porcelain shell, separate gasket, curved glass and an emissive display.
@@ -228,12 +225,10 @@ function torso(chest: Group, p: Palette) {
   ctx.font = "bold 142px Arial, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("XQ", 192, 130);
-  const mark = new MeshBasicMaterial({
+  const mark = new Finish({
     map: texture,
-    transparent: true,
-    depthWrite: false,
   });
-  part(chest, new PlaneGeometry(0.455, 0.188), mark, 0, 0.631, 0.356);
+  part(chest, plane(0.455, 0.188), mark, 0, 0.631, 0.356);
   box(chest, p.black, [0.214, 0.032, 0.021], 0.01, 0, 0.494, 0.347);
   box(chest, p.led, [0.173, 0.014, 0.014], 0.007, 0, 0.494, 0.358);
   for (const side of [-1, 1]) {
@@ -510,12 +505,9 @@ export function makeRobot() {
   ctx.stroke();
   const heart = part(
     root,
-    new PlaneGeometry(0.386, 0.386),
-    new MeshBasicMaterial({
+    plane(0.386, 0.386),
+    new Finish({
       map: texture,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
     }),
     0,
     2.292,

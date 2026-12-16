@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { attachVideo } from "../playback";
+import { usePreview } from "../components/usePreview";
 import { Play, X, ExternalLink, Film, RefreshCcw } from "lucide-react";
 import { type Lang } from "../data/projects";
 import { External } from "../components/Identity";
@@ -40,7 +42,7 @@ function LabStage({
           observer?.disconnect();
           load();
         },
-        { rootMargin: "1000px" },
+        { rootMargin: "500px" },
       );
       observer.observe(holder.current!);
     }
@@ -87,7 +89,7 @@ function Go2Film({
   const [chapter, setChapter] = useState(chapterAt(at));
   const pending = useRef<number | null>(at);
   const [error, showError] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const win = dialog.current!,
       player = clip.current!;
     const last = document.activeElement;
@@ -95,16 +97,13 @@ function Go2Film({
       if (v !== player) v.pause();
     });
     win.showModal();
-    // Issue the play request while the originating tap is still active on mobile.
-    void player.play().catch(() => {
-      /* Native controls remain available. */
-    });
+    const detach = attachVideo(player, "go2-map", at, () => showError(true));
     return () => {
-      player.pause();
+      detach();
       win.close();
       if (last instanceof HTMLElement) last.focus({ preventScroll: true });
     };
-  }, []);
+  }, [at]);
   function seek(t: number) {
     const player = clip.current;
     if (!player) return;
@@ -153,8 +152,7 @@ function Go2Film({
               playsInline
               autoPlay
               preload="metadata"
-              poster="/images/go2-map.webp"
-              src="/videos/go2-map.mp4"
+              poster="/images/compact/go2-map.webp"
               onLoadedMetadata={() => {
                 if (pending.current !== null) seek(pending.current);
               }}
@@ -162,7 +160,6 @@ function Go2Film({
                 if (pending.current === null)
                   setChapter(chapterAt(e.currentTarget.currentTime));
               }}
-              onError={() => showError(true)}
             >
               <track
                 src="/videos/go2-map.en.vtt"
@@ -233,6 +230,7 @@ function Go2Film({
 export function NavigationLab({ lang }: { lang: Lang }) {
   const z = lang === "zh";
   const [at, show] = useState<number | null>(null);
+  const preview = usePreview("go2-map");
   return (
     <section
       id="contributions"
@@ -267,6 +265,7 @@ export function NavigationLab({ lang }: { lang: Lang }) {
         </div>
         <button
           className="film-preview"
+          {...preview}
           type="button"
           onClick={() => show(0)}
           aria-haspopup="dialog"

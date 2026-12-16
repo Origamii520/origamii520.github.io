@@ -40,6 +40,7 @@ export async function decodeImages(page) {
     await document.fonts.ready;
     await Promise.all(
       Array.from(document.images, async (img) => {
+        if (img.hidden && !img.hasAttribute("src")) return;
         img.loading = "eager";
         await img.decode();
         if (!img.naturalWidth) throw Error(img.src);

@@ -1,0 +1,258 @@
+// Each entry is the start time in milliseconds. A negative value continues
+// the previous keyframe group. A positive entry can be played on its own.
+interface Recording {
+  path: string;
+  codecs: string;
+  duration: number;
+  timeline: number[];
+}
+declare const __STREAMS__: Record<string, Recording>;
+const startAt = (film: Recording, i: number) =>
+  Math.abs(film.timeline[i]) / 1000;
+const url = (film: Recording, i: number) => film.path + i + ".m4s";
+const mime = (film: Recording) => 'video/mp4; codecs="' + film.codecs + '"';
+function canStream(film: Recording) {
+  return (
+    !!film &&
+    typeof MediaSource !== "undefined" &&
+    MediaSource.isTypeSupported(mime(film))
+  );
+}
+export function metered() {
+  const connection = (
+    navigator as Navigator & {
+      connection?: { saveData?: boolean; effectiveType?: string };
+    }
+  ).connection;
+  return !!(connection?.saveData || connection?.effectiveType?.includes("2g"));
+}
+function keyFor(film: Recording, time: number) {
+  let i = 0;
+  for (
+    let j = 1;
+    j < film.timeline.length && startAt(film, j) <= time + 0.001;
+    j++
+  ) {
+    if (film.timeline[j] >= 0) i = j;
+  }
+  return i;
+}
+
+const leads = new Map<string, Promise<Response>>();
+async function download(
+  path: string,
+  signal: AbortSignal,
+  priority: RequestPriority,
+) {
+  const response = await fetch(path, { signal, priority });
+  if (!response.ok) throw new Error("Segment unavailable");
+  return response;
+}
+
+// Prepare just one small introduction, only near a poster or on intent.
+// Keep it in memory for instant replays. All five total less than 0.5 MiB.
+export function prime(id: string) {
+  const film = __STREAMS__[id];
+  if (!canStream(film) || metered() || leads.has(id) || document.hidden) return;
+  const lifetime = new AbortController();
+  const timeout = setTimeout(() => lifetime.abort(), 12000);
+  const lead = download(url(film, 0), lifetime.signal, "high");
+  leads.set(id, lead);
+  // Drain one branch while preserving the other. A click partway through a
+  // download can read the available bytes immediately, without a second fetch.
+  void lead
+    .then(async (response) => {
+      const data = await response.clone().arrayBuffer();
+      leads.set(id, Promise.resolve(new Response(data)));
+    })
+    .catch(() => leads.delete(id))
+    .finally(() => clearTimeout(timeout));
+}
+
+export function attachVideo(
+  el: HTMLVideoElement,
+  id: string,
+  at: number,
+  failed: () => void,
+) {
+  const film = __STREAMS__[id];
+  const original = "/videos/" + id + ".mp4";
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let objectURL = "",
+    native = false;
+  let stream: MediaSource | undefined;
+  let buffer: SourceBuffer | undefined;
+  let request: AbortController | undefined;
+  let next = 0,
+    loading = -1,
+    complete = false;
+  let stopped = false;
+  const play = () => {
+    void el.play().catch(() => {
+      /* Leave native controls for autoplay restrictions. */
+    });
+  };
+  function release() {
+    request?.abort();
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = "";
+  }
+  function progressive() {
+    if (stopped || native) return;
+    native = true;
+    release();
+    const here = el.currentTime || at;
+    if (here > 0)
+      el.addEventListener(
+        "loadedmetadata",
+        () => {
+          el.currentTime = here;
+        },
+        { once: true, signal },
+      );
+    el.src = original;
+    play();
+  }
+  el.addEventListener(
+    "error",
+    () => {
+      if (!el.error || stopped) return;
+      if (native) failed();
+      else progressive();
+    },
+    { signal },
+  );
+  function append(
+    data: ArrayBuffer | Uint8Array<ArrayBuffer>,
+    job: AbortSignal,
+  ) {
+    return new Promise<void>((resolve, reject) => {
+      const target = buffer!;
+      function done() {
+        target.removeEventListener("updateend", done);
+        job.removeEventListener("abort", done);
+        if (job.aborted) reject(job.reason);
+        else resolve();
+      }
+      job.throwIfAborted();
+      target.appendBuffer(data);
+      target.addEventListener("updateend", done);
+      job.addEventListener("abort", done, { once: true });
+    });
+  }
+  async function read(i: number, job: AbortSignal) {
+    const cached =
+      i === 0 ? await leads.get(id)?.catch(() => undefined) : undefined;
+    job.throwIfAborted();
+    const response =
+      cached?.clone() ??
+      (await download(url(film, i), job, el.readyState < 3 ? "high" : "auto"));
+    if (!response.body) {
+      await append(await response.arrayBuffer(), job);
+      return;
+    }
+    const reader = response.body.getReader();
+    // Feed each network chunk to the decoder without waiting for the entire
+    // response. The media contains short interleaved runs of audio and video.
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      await append(part.value, job);
+    }
+  }
+  function ahead(time: number) {
+    const ranges = el.buffered;
+    for (let i = 0; i < ranges.length; i++)
+      if (ranges.start(i) <= time + 0.025 && ranges.end(i) > time)
+        return ranges.end(i) - time;
+    return 0;
+  }
+  function pump() {
+    if (native || stopped || !buffer || loading !== -1 || complete) return;
+    const position = el.readyState ? el.currentTime : at;
+    if (next === film.timeline.length) {
+      complete = true;
+      if (stream?.readyState === "open") stream.endOfStream();
+      return;
+    }
+    if (ahead(position) > (el.paused ? 3 : 12)) return;
+    const i = next;
+    loading = i;
+    const controller = (request = new AbortController());
+    // A stalled CDN request must not leave the player with no escape route.
+    const timeout = setTimeout(() => {
+      if (request === controller) progressive();
+    }, 18000);
+    void read(i, controller.signal)
+      .then(() => {
+        if (controller.signal.aborted) return;
+        loading = -1;
+        next = i + 1;
+        pump();
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) progressive();
+      })
+      .finally(() => clearTimeout(timeout));
+  }
+  function jump() {
+    if (!buffer || native || stopped) return;
+    const time = el.currentTime;
+    const i = keyFor(film, time);
+    const available = ahead(time),
+      end = time + available;
+    // A backward seek can land inside an old island of buffered data.
+    // Resume that island rather than filling a now irrelevant later one.
+    const scheduled =
+      next < film.timeline.length ? startAt(film, next) : film.duration;
+    if (
+      (available > 0 && end >= film.duration - 0.065) ||
+      (loading >= 0 && keyFor(film, scheduled) === i) ||
+      (available > 0 && scheduled >= time && scheduled <= end + 0.12)
+    ) {
+      pump();
+      return;
+    }
+    request?.abort();
+    if (stream?.readyState === "open") buffer.abort();
+    complete = false;
+    loading = -1;
+    next = available > 0 ? keyFor(film, end + 0.12) : i;
+    pump();
+  }
+  if (canStream(film)) {
+    stream = new MediaSource();
+    stream.addEventListener(
+      "sourceopen",
+      () => {
+        if (native || stopped) return;
+        try {
+          buffer = stream!.addSourceBuffer(mime(film));
+          buffer.addEventListener("error", progressive, { signal });
+          stream!.duration = film.duration;
+          next = keyFor(film, at);
+          pump();
+        } catch {
+          progressive();
+        }
+      },
+      { once: true, signal },
+    );
+    el.addEventListener("seeking", jump, { signal });
+    el.addEventListener("timeupdate", pump, { signal });
+    el.addEventListener("play", pump, { signal });
+    el.addEventListener("waiting", pump, { signal });
+    objectURL = URL.createObjectURL(stream);
+    el.src = objectURL;
+    play();
+  } else progressive();
+  return () => {
+    stopped = true;
+    listeners.abort();
+    release();
+    el.pause();
+    el.removeAttribute("src");
+    el.load();
+  };
+}

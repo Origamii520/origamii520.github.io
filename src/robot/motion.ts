@@ -16,7 +16,18 @@ export function animate(
   onError: () => void,
   onFinish: () => void,
 ) {
-  const stage = openStage(canvas, mainThread, onReady, onError);
+  let firstFrame = false;
+  const stage = openStage(
+    canvas,
+    mainThread,
+    () => {
+      firstFrame = true;
+      last = 0;
+      onReady();
+      request();
+    },
+    onError,
+  );
   const hero = canvas.closest<HTMLElement>("#home")!;
   const frame = { ...still, dark };
   const goal = { ...frame };
@@ -25,7 +36,11 @@ export function animate(
     raf = 0,
     timer = 0,
     homeTimer = 0,
-    pending: Trick | null = null;
+    pending: Trick | null = null,
+    returning = false;
+  let resolution = 1,
+    slowFrames = 0,
+    fastFrames = 0;
   let rect = canvas.getBoundingClientRect();
 
   function stop() {
@@ -42,6 +57,11 @@ export function animate(
 
   function draw(now: number) {
     raf = 0;
+    // A gesture selected during GL setup should still run from its first pose.
+    if (!firstFrame) {
+      stage.draw(frame);
+      return;
+    }
     const moving =
       !!frame.action ||
       goal.left ||
@@ -55,7 +75,28 @@ export function animate(
       request();
       return;
     }
-    const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    const elapsed = now - last;
+    // Sustained frame pressure is a better signal than the browser name.
+    // Adapt the backing store only, preserving the CSS size and hit targets.
+    if (last && moving && elapsed < 180) {
+      if (elapsed > 26) {
+        slowFrames += Math.min(4, elapsed / 20);
+        fastFrames = 0;
+      } else {
+        slowFrames = Math.max(0, slowFrames - 1);
+        fastFrames++;
+      }
+      if (slowFrames >= 7 && resolution > 0.52) {
+        resolution = Math.max(0.52, resolution * 0.76);
+        slowFrames = 0;
+        scaleCanvas();
+      } else if (fastFrames >= 160 && resolution < 1) {
+        resolution = Math.min(1, resolution + 0.1);
+        fastFrames = 0;
+        scaleCanvas();
+      }
+    }
+    const dt = last ? Math.min(0.05, elapsed / 1000) : 0.016;
     last = now;
     // Filtering in seconds keeps the same response on 60 and 120 Hz displays.
     for (const key of [
@@ -68,13 +109,14 @@ export function animate(
       "pointY",
     ] as const) {
       const rate =
-        key === "left" || key === "right" ? 9 : key === "turn" ? 16 : 12;
+        key === "left" || key === "right" ? 12 : key === "turn" ? 21 : 16;
       frame[key] = damp(frame[key], goal[key], rate, dt);
     }
     frame.seconds += dt;
     if (frame.action) {
-      frame.progress += dt / durations[frame.action];
+      frame.progress += ((returning ? 3.6 : 1) * dt) / durations[frame.action];
       if (frame.progress >= 1) {
+        returning = false;
         frame.action = pending;
         pending = null;
         frame.progress = 0;
@@ -95,16 +137,20 @@ export function animate(
     if (document.hidden || !active) stop();
     else request();
   }
-  function resize() {
-    rect = canvas.getBoundingClientRect();
-    if (rect.width && rect.height) {
+  function scaleCanvas() {
+    if (rect.width && rect.height)
       stage.resize(
         rect.width,
         rect.height,
-        Math.min(Math.max(devicePixelRatio, 1.36), 2, 1360 / rect.width),
+        Math.min(Math.max(devicePixelRatio, 1.36), 2, 1360 / rect.width) *
+          resolution,
       );
-      stage.draw(frame);
-    }
+  }
+  function resize() {
+    rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    scaleCanvas();
+    if (active && !document.hidden) stage.draw(frame);
   }
   function rest() {
     goal.left = goal.right = goal.gazeX = goal.gazeY = 0;
@@ -164,6 +210,7 @@ export function animate(
       if (!action && frame.action === null) return;
       if (frame.action) {
         pending = action;
+        returning = true;
         if (frame.progress < 0.26)
           frame.progress = 1 - (frame.progress / 0.26) * 0.29;
         else frame.progress = Math.max(0.71, frame.progress);

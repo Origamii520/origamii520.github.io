@@ -1,19 +1,15 @@
+import { Joint } from "./math";
 import {
-  BufferGeometry,
-  CanvasTexture,
-  CylinderGeometry,
-  Float32BufferAttribute,
-  Group,
-  Mesh,
-  MeshBasicMaterial,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  SRGBColorSpace,
-  TorusGeometry,
-  type Material,
-  type Object3D,
-} from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+  economical,
+  Finish,
+  Piece,
+  Surface,
+  plane,
+  roundBox,
+  cylinder,
+  torus,
+  type DynamicTexture,
+} from "./surface";
 
 type Point = [number, number, number];
 type Ring = [
@@ -24,8 +20,8 @@ type Ring = [
   shift?: number,
 ];
 
-export function mount<T extends Object3D>(
-  parent: Object3D,
+export function mount<T extends Joint>(
+  parent: Joint,
   thing: T,
   x = 0,
   y = 0,
@@ -36,32 +32,33 @@ export function mount<T extends Object3D>(
   return thing;
 }
 
-export function node(parent: Object3D, ...pos: Point) {
-  return mount(parent, new Group(), ...pos);
+export function node(parent: Joint, ...pos: Point) {
+  return mount(parent, new Joint(), ...pos);
 }
 
 export function finish(color: number, roughness = 0.36, metalness = 0.09) {
-  return new MeshStandardMaterial({ color, roughness, metalness });
+  return new Finish({ color }, roughness, metalness);
 }
 
-export function part<T extends Material>(
-  parent: Object3D,
-  geometry: BufferGeometry,
-  material: T,
+export function part(
+  parent: Joint,
+  geometry: Surface,
+  material: Finish,
   ...pos: Point
 ) {
-  return mount(parent, new Mesh(geometry, material), ...pos);
+  return mount(parent, new Piece(geometry, material), ...pos);
 }
 
 // Loft a shell along the local X axis. Elliptical sections and the optional
 // centreline offset allow a continuous bevel around a tapered part.
 export function shell(
-  parent: Object3D,
-  material: Material,
+  parent: Joint,
+  material: Finish,
   rings: Ring[],
   power = 0.68,
   segments = 36,
 ) {
+  if (economical) segments = Math.max(12, 4 * Math.round(segments * 0.16));
   const xyz: number[] = [],
     indices: number[] = [];
   const signedPower = (x: number) => Math.sign(x) * Math.abs(x) ** power;
@@ -83,54 +80,43 @@ export function shell(
   const last = (rings.length - 1) * segments;
   for (let j = 1; j < segments - 1; j++)
     indices.push(0, j + 1, j, last, last + j, last + j + 1);
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(xyz, 3));
-  g.setIndex(indices);
-  g.computeVertexNormals();
-  return part(parent, g, material, 0, 0, 0);
+  const g = new Surface();
+  g.positions = xyz;
+  g.indices = indices;
+  return part(parent, g.smooth(), material, 0, 0, 0);
 }
 
 export function box(
-  parent: Object3D,
-  material: Material,
+  parent: Joint,
+  material: Finish,
   size: Point,
   radius: number,
   ...pos: Point
 ) {
-  return part(
-    parent,
-    new RoundedBoxGeometry(...size, radius > 0.04 ? 3 : 1, radius),
-    material,
-    ...pos,
-  );
+  return part(parent, roundBox(size, radius), material, ...pos);
 }
 
 export function disc(
-  parent: Object3D,
-  material: Material,
+  parent: Joint,
+  material: Finish,
   r: number,
   depth: number,
   ...pos: Point
 ) {
-  const m = part(
-    parent,
-    new CylinderGeometry(r, r, depth, r < 0.025 ? 8 : 40),
-    material,
-    ...pos,
-  );
+  const m = part(parent, cylinder(r, depth), material, ...pos);
   m.rotation.x = Math.PI / 2;
   return m;
 }
 
 export function ring(
-  parent: Object3D,
-  material: Material,
+  parent: Joint,
+  material: Finish,
   r: number,
   tube: number,
   arc: number,
   ...pos: Point
 ) {
-  return part(parent, new TorusGeometry(r, tube, 6, 48, arc), material, ...pos);
+  return part(parent, torus(r, tube, arc), material, ...pos);
 }
 
 export function canvasMap(width: number, height: number) {
@@ -140,10 +126,9 @@ export function canvasMap(width: number, height: number) {
       : document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 4;
+  const ctx = canvas.getContext("2d") as
+    CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+  const texture: DynamicTexture = { source: canvas, needsUpdate: true };
   return { ctx, texture };
 }
 
@@ -162,7 +147,7 @@ export function shadows() {
   ctx.fillStyle = fade;
   ctx.fillRect(0, 0, 128, 128);
   return (
-    parent: Object3D,
+    parent: Joint,
     width: number,
     depth: number,
     opacity: number,
@@ -171,13 +156,12 @@ export function shadows() {
   ) => {
     const m = part(
       parent,
-      new PlaneGeometry(width, depth),
-      new MeshBasicMaterial({
+      plane(width, depth),
+      new Finish({
         map: texture,
         color: 0x162d5c,
-        transparent: true,
+
         opacity,
-        depthWrite: false,
       }),
       x,
       0.001,

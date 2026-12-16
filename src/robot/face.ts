@@ -1,24 +1,19 @@
-import { MeshBasicMaterial, PlaneGeometry, type Group } from "three";
+import { type Joint as Group } from "./math";
+import { Finish, plane } from "./surface";
 import { canvasMap, part } from "./forms";
 
 // The pixels sit just inside the curved visor. Only update the display texture
 // when an expression or a visible pixel actually changes.
 export function display(head: Group) {
   const { ctx, texture } = canvasMap(512, 304);
-  const plane = new PlaneGeometry(0.84, 0.49, 20, 12);
-  const pos = plane.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const z = pos.getX(i),
-      y = pos.getY(i);
-    pos.setXYZ(i, -0.548 + 0.19 * z * z + 0.29 * y * y, y, z);
-  }
-  const ink = new MeshBasicMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false,
-  });
-  part(head, plane, ink, 0, 0, 0);
+  part(
+    head,
+    plane(0.84, 0.49, 20, 12, true),
+    new Finish({ map: texture }),
+    0,
+    0,
+    0,
+  );
   let previous = "";
   return (lookX: number, lookY: number, blink: number, smile: boolean) => {
     const x = Math.round(lookX * 31),

@@ -72,6 +72,40 @@
     --sky: url("/images/compact/night.webp");
   }
 }
+@supports (
+  background-image: image-set("/images/day.avif" type("image/avif") 1x)
+) {
+  :root {
+    --sky: image-set(
+      "/images/day.avif" type("image/avif") 1x,
+      "/images/day.webp" type("image/webp") 1x
+    );
+  }
+  :root[data-theme="dark"] {
+    --sky: image-set(
+      "/images/night.avif" type("image/avif") 1x,
+      "/images/night.webp" type("image/webp") 1x
+    );
+  }
+  @media (max-width: 720px) {
+    :root {
+      --sky: image-set(
+        "/images/compact/day.avif" type("image/avif") 1x,
+        "/images/compact/day.webp" type("image/webp") 1x
+      );
+    }
+    :root[data-theme="dark"] {
+      --sky: image-set(
+        "/images/compact/night.avif" type("image/avif") 1x,
+        "/images/compact/night.webp" type("image/webp") 1x
+      );
+    }
+  }
+}
+button[data-pending] {
+  cursor: progress;
+  opacity: 0.78;
+}
 * {
   box-sizing: border-box;
 }

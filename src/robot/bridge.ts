@@ -1,6 +1,16 @@
 import type { Frame } from "./frame";
 import type { createStage } from "./stage";
 type Stage = ReturnType<typeof createStage>;
+// Production embeds this module in the first response. The same bytes run
+// on the UI thread when OffscreenCanvas or workers aren't supported.
+declare const __XQ_SOURCE__: string;
+let moduleURL: string | undefined;
+function stageURL() {
+  if (typeof __XQ_SOURCE__ === "undefined") return "/src/robot/worker.ts";
+  return (moduleURL ??= URL.createObjectURL(
+    new Blob([__XQ_SOURCE__], { type: "application/javascript" }),
+  ));
+}
 export type Job =
   | { kind: "init"; canvas: OffscreenCanvas }
   | { kind: "resize"; size: [number, number, number] }
@@ -55,7 +65,7 @@ export function openStage(
     typeof Worker !== "undefined"
   ) {
     const surface = canvas.transferControlToOffscreen();
-    worker = new Worker(new URL("./worker.ts", import.meta.url), {
+    worker = new Worker(stageURL(), {
       type: "module",
       name: "XQ",
     });
@@ -73,8 +83,8 @@ export function openStage(
       surface,
     ]);
   } else {
-    import("./stage")
-      .then(({ createStage }) => {
+    import(/* @vite-ignore */ stageURL())
+      .then(({ createStage }: typeof import("./worker")) => {
         if (disposed) return;
         const gl = canvas.getContext("webgl2", {
           antialias: true,

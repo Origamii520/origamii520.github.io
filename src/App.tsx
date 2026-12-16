@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   CirclePlay,
   Globe2,
@@ -47,7 +47,7 @@ function daylight(now = new Date()) {
 function useDaylight() {
   const [{ theme: initial, next }] = useState(() => daylight());
   const [theme, setTheme] = useState(initial);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let edge = next;
     let timer: number;
     const sync = () => {
@@ -83,45 +83,62 @@ function useDaylight() {
 function useSection() {
   const [current, setCurrent] = useState<string>("home");
   const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const sections = nav.map(([id]) => document.getElementById(id));
+  useLayoutEffect(() => {
+    const sections = nav.map(([id]) => document.getElementById(id)!);
+    let offsets: number[] = [],
+      bottom = 0,
+      last = "home",
+      past = false;
     function track() {
-      const line = Math.min(230, window.innerHeight * 0.34);
-      let section = "home";
-      for (const item of sections) {
-        if (item && item.getBoundingClientRect().top < line) section = item.id;
-      }
-      if (
-        window.scrollY + innerHeight >=
-        document.documentElement.scrollHeight - 4
-      )
-        section = "contact";
-      setCurrent(section);
-      setScrolled(window.scrollY > 18);
+      const y = window.scrollY;
+      const line = y + Math.min(230, window.innerHeight * 0.34);
+      let section: string = "home";
+      for (let i = 0; i < sections.length; i++)
+        if (offsets[i] < line) section = sections[i].id;
+      if (y + innerHeight >= bottom - 4) section = "contact";
+      if (last !== section) setCurrent((last = section));
+      if (past !== y > 18) setScrolled((past = y > 18));
     }
-    track();
+    // Keep layout reads out of the scroll handler. A section can resize
+    // independently as a panel, font or the workshop finishes loading.
+    function measure() {
+      offsets = sections.map((el) => el.getBoundingClientRect().top + scrollY);
+      bottom = document.documentElement.scrollHeight;
+      track();
+    }
+    const resize = new ResizeObserver(measure);
+    for (const el of [...sections, document.body]) resize.observe(el);
+    measure();
     window.addEventListener("scroll", track, { passive: true });
-    const resize = new ResizeObserver(track);
-    resize.observe(document.body);
+    window.addEventListener("resize", measure);
     return () => {
       window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", measure);
       resize.disconnect();
     };
   }, []);
   return { current, scrolled };
 }
 
-export default function App() {
-  const [lang, setLang] = useState<Lang>(initialLanguage);
+export default function App({ snapshot = false }: { snapshot?: boolean }) {
+  const [first, adopt] = useState(snapshot);
+  const [locale, setLang] = useState<Lang>(initialLanguage);
+  const lang = first ? "zh" : locale;
+  useLayoutEffect(() => {
+    adopt(false);
+    document.getElementById("root")?.setAttribute("data-mounted", "");
+    document.dispatchEvent(new Event("portfolio:mounted"));
+  }, []);
   const [theme, setTheme] = useDaylight();
   const [menu, setMenu] = useState(false);
-  const [greeting, setGreeting] = useState(0);
+
   const { current, scrolled } = useSection();
   const toggle = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
   const z = lang === "zh",
-    dark = theme === "dark";
-  useEffect(() => {
+    dark = !first && theme === "dark";
+  useLayoutEffect(() => {
+    if (first) return;
     document.documentElement.lang = z ? "zh-CN" : "en";
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
@@ -136,8 +153,8 @@ export default function App() {
     } catch {
       /* Restricted storage is optional. */
     }
-  }, [dark, lang, theme, z]);
-  useEffect(() => {
+  }, [dark, lang, theme, z, first]);
+  useLayoutEffect(() => {
     const close = () => setMenu(false);
     const onKey = (e: KeyboardEvent) => {
       if (
@@ -182,7 +199,6 @@ export default function App() {
             href="#home"
             onClick={() => {
               setMenu(false);
-              setGreeting((n) => n + 1);
             }}
           >
             <Crane />
@@ -333,7 +349,7 @@ export default function App() {
                 </a>
               </div>
             </div>
-            <Companion lang={lang} dark={dark} greeting={greeting} />
+            <Companion />
             <a href="#experience" className="explore">
               <Mouse size={19} />
               {z ? "向下探索" : "Scroll to explore"}
@@ -341,7 +357,7 @@ export default function App() {
           </div>
         </section>
         <Experience lang={lang} />
-        <Projects lang={lang} />
+        <Projects lang={lang} snapshot={snapshot} />
         <NavigationLab lang={lang} />
         <Background lang={lang} />
       </main>

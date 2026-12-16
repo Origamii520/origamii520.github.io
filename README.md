@@ -2,7 +2,7 @@
 
 [Visit the portfolio](https://origamii520.github.io/)
 
-A bilingual portfolio built with React, TypeScript and Vite. The static build runs on GitHub Pages. Fonts and artwork are served from the site. All five recordings wait for the visitor to press play. The [Map Lab](https://origamii520.github.io/#contributions) runs in the browser.
+A bilingual portfolio built with TypeScript and Vite. The React components render with Preact's compatibility layer at build time and in the browser. GitHub Pages serves the complete first view, fonts, media and interactive modules from this repository. Visitors choose when to start each recording. The [Map Lab](https://origamii520.github.io/#contributions) runs in the browser.
 
 ## Local development
 
@@ -21,13 +21,16 @@ Use Node.js 22 with npm. Install with `npm ci` and start the development server 
 ### Interaction and appearance
 
 - XQ is an original procedural humanoid. Move a pointer or tap to direct its attention. Drag to rotate, press the arrow keys to turn, and use Home to reset the view. Three buttons trigger greeting, heart and bow gestures.
-- The hero uses a static first paint. The 3D renderer runs in a module worker using OffscreenCanvas when available. A main-thread implementation covers older browsers. Static poses from the model remain interactive with reduced motion, paused animation and WebGL unavailable.
+- `scripts/pack-start.mjs` renders the component tree to HTML, puts the hero styles first and embeds XQ's controller and WebGL 2 renderer immediately after the hero. The gallery accepts input while the rest of the page hydrates. Its three images have inline previews and responsive AVIF and WebP sources.
+- XQ uses a joint palette to transform its rigid parts in one mesh. A worker handles rendering on OffscreenCanvas when supported. The same module can render on the main thread, and static poses remain interactive with reduced motion or no WebGL. A slow frame budget lowers the drawing resolution. Leaving the hero stops its animation loop.
 - The light theme starts at 08:00 local time and the dark theme at 20:00. Open tabs switch at the next boundary. A manual change lasts until that boundary or a reload. Returning from sleep resynchronizes the clock. Keep the initializer in `index.html` aligned with `daylight` in `src/App.tsx`. Language choice persists when storage is enabled.
 - To refresh the social image, run `node scripts/share-card.mjs` against a local production preview and rebuild. The share card uses the approved portrait and a static XQ pose.
 
 ## Media
 
-The complete narrated Go2 mapping film runs for 2 minutes and 59 seconds. The approved 720p H.264/AAC export is stored in ordered binary parts in `media/go2-map/`. Both development and production builds run `scripts/prepare-map-video.mjs` to assemble it and verify its SHA-256 checksum. The browser receives a single seekable file at `/videos/go2-map.mp4`. The two WebVTT tracks live in `public/videos/`. Keep the full-resolution camera original private.
+The complete narrated Go2 mapping film runs for 2 minutes and 59 seconds. The approved 720p H.264/AAC export is stored in ordered binary parts in `media/go2-map/`. Both development and production builds run `scripts/prepare-map-video.mjs` to assemble it and verify its SHA-256 checksum. The original seekable export remains available at `/videos/go2-map.mp4`. The two WebVTT tracks live in `public/videos/`. Keep the full-resolution camera original private.
+
+Both builds also run `scripts/prepare-streams.mjs` to remux the four 90-second clips and the complete film. It copies their original audio and video samples into short fragments under `public/streams/`. Its format checks target these specific AVC and AAC exports. The generated directories and local index stay out of Git. On the initial home screen, the site downloads no video. A nearby poster, pointer or keyboard focus may prepare a small opening segment. Data Saver and reported 2G skip speculative requests. Playback requests the relevant keyframe group, stops obsolete work on a switch or seek, and falls back to the source MP4 if Media Source Extensions or the fragments are unavailable.
 
 For the four earlier 90-second project excerpts, use Python 3 with FFmpeg and ffprobe on PATH.
 
@@ -45,10 +48,12 @@ npm run verify:grid
 npm run lint
 npm run build
 npm run verify
+npm run verify:startup
 npm run verify:profile
 npm run verify:map
 npm run verify:visual
 PORTFOLIO_BROWSER=webkit npm run verify
+PORTFOLIO_BROWSER=webkit npm run verify:startup
 PORTFOLIO_BROWSER=webkit npm run verify:profile
 PORTFOLIO_BROWSER=webkit npm run verify:map
 ```
