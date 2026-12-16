@@ -322,7 +322,35 @@ try {
   await phone.locator(".robot-tap .ready").waitFor({ state: "detached" });
   await scroll(phone, "projects");
   assert.equal(await phone.locator(".robot-tap[data-flying]").count(), 0);
+
+  // A slow request must not spend the time allotted for showing the pose.
+  await scroll(phone, 0);
+  const pose = tap(phone).locator("img");
+  await pose.evaluate((i) => i.decode());
+  const hold = async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2700));
+    await route.continue();
+  };
+  await phone.route("**/images/xq/*wave.webp", hold);
+  const wave = phone.locator("[data-trick=wave]");
+  await wave.click();
+  await pose.evaluate((i) => i.decode());
+  assert.match(await pose.getAttribute("src"), /wave\.webp$/);
+  await phone.waitForTimeout(1500);
+  assert.equal(await wave.getAttribute("aria-pressed"), "true");
+  await phone.waitForSelector('[data-trick=wave][aria-pressed="false"]');
+  await pose.evaluate((i) => i.decode());
+  assert.match(await pose.getAttribute("src"), /\/(dark|still)\.webp$/);
+
+  // A missing pose should restore the default rather than leave a broken image.
+  await phone.route("**/images/xq/*bow.webp", (route) => route.abort());
+  await phone.locator("[data-trick=bow]").click();
+  await phone.waitForSelector('[data-trick=bow][aria-pressed="false"]');
+  await pose.evaluate((i) => i.decode());
+  assert.match(await pose.getAttribute("src"), /\/(dark|still)\.webp$/);
+  assert.ok(await pose.isVisible());
   assert.deepEqual(report.errors, []);
+  console.log("PASS · delayed and unavailable stills with reduced motion");
   await phone.close();
   console.log(
     "PASS · mobile tap, attention, motion preference" +

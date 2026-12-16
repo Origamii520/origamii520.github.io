@@ -108,8 +108,8 @@ export function startCharacter() {
           : "still";
       const src = "/images/xq/" + pose + ".webp";
       if (still.getAttribute("src") !== src) {
+        clearTimeout(autoPose);
         if (!still.naturalWidth) tap.classList.remove("has-pose");
-        still.onload = () => tap.classList.add("has-pose");
         still.src = src;
       }
       if (still.complete && still.naturalWidth) tap.classList.add("has-pose");
@@ -156,8 +156,8 @@ export function startCharacter() {
         init();
       } else {
         broken = true;
-        resetPoseLater();
         update();
+        resetPoseLater();
       }
     }
     canvas.addEventListener("webglcontextlost", fail, { once: true });
@@ -211,9 +211,25 @@ export function startCharacter() {
     clearTimeout(autoTurn);
     if (angle) autoTurn = window.setTimeout(() => turn(0), 1700);
   }
+  // On slow connections a still can take longer to arrive than its entire
+  // display interval. Count from the loaded pose, including cached images.
+  still.onload = () => {
+    if (still.hidden || !still.complete) return;
+    tap.classList.add("has-pose");
+    resetPoseLater();
+  };
+  still.onerror = () => {
+    if (still.hidden || !still.complete || still.naturalWidth) return;
+    tap.classList.remove("has-pose");
+    still.hidden = true;
+    if (action && !engine) {
+      action = null;
+      update();
+    }
+  };
   function resetPoseLater() {
     clearTimeout(autoPose);
-    if (action && !engine)
+    if (action && !engine && still.complete && still.naturalWidth)
       autoPose = window.setTimeout(() => {
         action = null;
         update();
@@ -223,8 +239,8 @@ export function startCharacter() {
     if (angle) turn(0);
     action = !force && action === key ? null : key;
     engine?.play(action);
-    resetPoseLater();
     update();
+    resetPoseLater();
   }
 
   actions.forEach((b) =>
