@@ -10,8 +10,8 @@ export type Frame = {
   release: number;
   left: number;
   right: number;
-  pointX: number;
-  pointY: number;
+  leftAim: number;
+  rightAim: number;
   action: Trick | null;
   progress: number;
 };
@@ -26,8 +26,8 @@ export const still: Frame = {
   release: 0,
   left: 0,
   right: 0,
-  pointX: -4,
-  pointY: 3,
+  leftAim: 0,
+  rightAim: 0,
   action: null,
   progress: 0,
 };

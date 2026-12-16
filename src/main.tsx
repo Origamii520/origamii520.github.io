@@ -18,6 +18,7 @@ if (container.hasChildNodes()) {
     </StrictMode>,
   );
   if (import.meta.env.DEV) {
+    void import("./interactions");
     void import("./robot/start").then(({ startCharacter }) => {
       const mount = () => {
         if (document.querySelector(".companion")) startCharacter();

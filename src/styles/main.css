@@ -448,9 +448,18 @@ details[open] > summary svg {
     padding-inline: 16px;
   }
 }
+/* Give a chosen upper corner room above section labels on narrow screens. */
+@media (max-width: 1150px) {
+  body:has(> .robot-tap[data-upper]) :is(main > section:not(#home), #robonix) {
+    scroll-margin-top: 55px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   :root {
     scroll-behavior: auto;
+  }
+  :is(button:enabled, summary, a[href]):active {
+    opacity: 0.76;
   }
   *,
   *::before,

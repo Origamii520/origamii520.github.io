@@ -1,0 +1,334 @@
+import assert from "node:assert/strict";
+import { openBrowser, home, isWebkit, monitor, timeout } from "./browser.mjs";
+import { verifyJoints } from "./verify-joints.mjs";
+
+const browser = await openBrowser();
+const center = async (el) => {
+  const box = await el.boundingBox();
+  return [box.x + box.width / 2, box.y + box.height / 2];
+};
+async function open(mobile = false) {
+  const page = await browser.newPage({
+    viewport: mobile
+      ? { width: 390, height: 844 }
+      : { width: 1440, height: 900 },
+    isMobile: mobile,
+    hasTouch: mobile,
+    deviceScaleFactor: mobile ? 2 : 1,
+  });
+  const log = monitor(page);
+  page.setDefaultTimeout(Math.max(15000, timeout));
+  await page.addInitScript(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.kind === "frame") window.pose = { ...message.frame };
+      return send.call(this, message, ...args);
+    };
+    window.path = [];
+    addEventListener("scroll", () => window.path.push(scrollY), {
+      passive: true,
+    });
+  });
+  await page.goto(home, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#root[data-mounted]");
+  await page.waitForSelector(".robot-tap canvas.ready");
+  await page.evaluate(() => document.fonts.ready);
+  return { page, log, tap: page.locator(".robot-tap") };
+}
+async function jump(page, y) {
+  await page.evaluate((s) => {
+    if (typeof s === "string")
+      document.getElementById(s).scrollIntoView({ behavior: "instant" });
+    else scrollTo({ top: s, behavior: "instant" });
+  }, y);
+  await page.waitForTimeout(115);
+}
+async function wheel(page, dy) {
+  await page.evaluate(() => (window.path = []));
+  await page.mouse.wheel(0, dy);
+  await page.waitForTimeout(600);
+  return page.evaluate(() => window.path);
+}
+
+// A clipped fixed descendant can have a valid rectangle and be hit-testable
+// even when Safari has stopped compositing it. Check the actual visor pixels.
+async function visible(page, tap) {
+  const [x, y] = await center(tap);
+  const r = await tap.boundingBox();
+  const png = await page.screenshot({
+    scale: "css",
+    clip: {
+      x: Math.ceil(r.x),
+      y: Math.ceil(r.y),
+      width: Math.floor(r.width - 1),
+      height: Math.floor(r.height * 0.54),
+    },
+  });
+  const stats = await page.evaluate(
+    async ({ url, x, y }) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let glow = 0,
+        visor = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i],
+          g = pixels[i + 1],
+          b = pixels[i + 2];
+        if (g > 117 && b > 170 && b - r > 70 && g - r > 40) glow++;
+        if (Math.max(r, g, b) < 80) visor++;
+      }
+      const el = document.querySelector(".robot-tap");
+      return {
+        visor,
+        glow,
+        unclipped: el.parentElement === document.body,
+        reachable: document.elementFromPoint(x, y) === el,
+      };
+    },
+    { url: "data:image/png;base64," + png.toString("base64"), x, y },
+  );
+  assert.ok(
+    stats.reachable && stats.unclipped && stats.glow >= 3 && stats.visor >= 80,
+    JSON.stringify(stats),
+  );
+}
+
+async function swipe(page) {
+  const client = await page.context().newCDPSession(page);
+  const heading = await page.evaluate(() =>
+    Math.round(
+      document.querySelector("#experience").getBoundingClientRect().top +
+        scrollY -
+        document.querySelector("header").offsetHeight,
+    ),
+  );
+  const gesture = async (start, length) => {
+    await jump(page, start);
+    const touch = (type, y) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 96, y, id: 1 }],
+      });
+    await touch("touchStart", 590);
+    for (let i = 1; i <= 12; i++) {
+      await page.waitForTimeout(22);
+      await touch("touchMove", 590 - (i * length) / 12);
+    }
+    await page.waitForTimeout(150);
+    const held = await page.evaluate(() => scrollY);
+    await touch("touchEnd");
+    await page.waitForTimeout(620);
+    return [held, await page.evaluate(() => scrollY)];
+  };
+  const [held, at] = await gesture(heading - 166, 162);
+  assert.ok(
+    held < heading - 4 && held > heading - 44 && Math.abs(at - heading) <= 1,
+    JSON.stringify({ held, at, heading }),
+  );
+  const [past, end] = await gesture(heading, 50);
+  assert.ok(
+    past > heading + 18 && Math.abs(past - end) <= 1,
+    "a swipe away must release the heading",
+  );
+  await client.detach();
+  console.log("PASS · native touch pan, snap after lift and continued reading");
+}
+
+async function attention(page, tap, mobile) {
+  const [x, y] = await center(tap);
+  const live = await page.evaluate(() => !!window.pose);
+  if (mobile) await page.touchscreen.tap(x, y);
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 3, y - 2);
+    await page.mouse.up();
+    for (let j = 0; j < 16; j++)
+      await page.mouse.move(x + Math.sin(j * 1.4) * 18, y + Math.cos(j) * 12);
+  }
+  const wave = page.locator("[data-trick=wave]");
+  await page.waitForTimeout(410);
+  assert.equal(await wave.getAttribute("aria-pressed"), "true");
+  if (live) {
+    const pose = await page.evaluate(() => window.pose);
+    assert.ok(
+      pose.action === "wave" &&
+        !pose.release &&
+        pose.left < 0.04 &&
+        pose.right < 0.04,
+      JSON.stringify(pose),
+    );
+  }
+  if (mobile) await page.touchscreen.tap(32, 312);
+  else await page.mouse.move(133, 244);
+  if (live)
+    await page.waitForFunction(
+      () => !window.pose.action && window.pose.left > 0.8,
+    );
+  await page.waitForSelector("[data-trick=wave][aria-pressed=false]");
+}
+
+try {
+  await verifyJoints(browser);
+  for (const mobile of [false, true]) {
+    const { page, tap, log } = await open(mobile);
+    await attention(page, tap, mobile);
+    if (!mobile) {
+      await page.mouse.move(470, 329);
+      const notch = await wheel(page, 120);
+      assert.ok(
+        notch.length >= 4 &&
+          notch.at(-1) === 120 &&
+          notch.every((y, i) => !i || y >= notch[i - 1]),
+        JSON.stringify(notch),
+      );
+      const heading = await page.evaluate(() =>
+        Math.round(
+          document.getElementById("experience").getBoundingClientRect().top +
+            scrollY -
+            document.querySelector("header").offsetHeight,
+        ),
+      );
+      await jump(page, heading - 155);
+      const aligned = await wheel(page, 120);
+      assert.ok(
+        Math.abs(aligned.at(-1) - heading) <= 1 &&
+          Math.max(...aligned) > heading &&
+          Math.max(...aligned) < heading + 9,
+        JSON.stringify(aligned),
+      );
+      const leave = await wheel(page, 40);
+      assert.equal(leave.at(-1), heading + 40);
+      await page.mouse.wheel(0, 240);
+      await page.waitForFunction((y) => scrollY > y + 60, heading);
+      await page.mouse.wheel(0, -120);
+      await page.waitForTimeout(450);
+      const reversal = await page.evaluate(() => window.path);
+      assert.ok(
+        Math.max(...reversal) - reversal.at(-1) > 77,
+        JSON.stringify(reversal),
+      );
+      const native = await page.evaluate(() => {
+        function passes(options, target = document.body) {
+          return target.dispatchEvent(
+            new WheelEvent("wheel", {
+              deltaY: 120,
+              cancelable: true,
+              bubbles: true,
+              ...options,
+            }),
+          );
+        }
+        const input = document.createElement("textarea");
+        document.body.append(input);
+        const events = [
+          passes({ ctrlKey: true }),
+          passes({ shiftKey: true }),
+          passes({ deltaX: 200 }),
+          passes({}, input),
+          passes({ deltaY: 7.5 }),
+          passes({ deltaY: 60 }),
+        ];
+        input.remove();
+        return events;
+      });
+      assert.ok(
+        native.every(Boolean),
+        "zoom, horizontal wheel, controls and trackpad must stay native",
+      );
+      const theme = page.locator("header .theme");
+      await page.mouse.move(...(await center(theme)));
+      await page.mouse.down();
+      await page.waitForTimeout(105);
+      assert.ok(
+        await theme.evaluate(
+          (el) => parseFloat(getComputedStyle(el).scale) < 1,
+        ),
+      );
+      await page.mouse.up();
+      assert.ok(
+        await theme.evaluate((el) =>
+          el
+            .getAnimations()
+            .some((a) =>
+              a.effect.getKeyframes().some((f) => parseFloat(f.scale) > 1),
+            ),
+        ),
+      );
+      await page.waitForTimeout(335);
+      assert.equal(
+        await theme.evaluate((el) => getComputedStyle(el).scale),
+        "none",
+      );
+      console.log(
+        "PASS · damped notches, rebound, release, reversal, native inputs and press spring",
+      );
+    }
+    if (mobile && !isWebkit) await swipe(page);
+    let corner;
+    for (const id of [
+      "experience",
+      "projects",
+      "contributions",
+      "research",
+      "contact",
+    ]) {
+      await jump(page, id);
+      await page.waitForTimeout(255);
+      const pos = await center(tap);
+      if (corner)
+        assert.ok(
+          Math.hypot(pos[0] - corner[0], pos[1] - corner[1]) < 1,
+          JSON.stringify({ id, corner, pos }),
+        );
+      corner = pos;
+      await visible(page, tap);
+    }
+    await attention(page, tap, mobile);
+    const back = page.locator("footer .text-link");
+    assert.ok(
+      await back.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(r.right - 5, r.top + r.height / 2),
+        );
+      }),
+    );
+    await back.click();
+    await page.waitForFunction(() => scrollY < 1);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await jump(page, "projects");
+    await tap.locator("img").evaluate((img) => img.decode());
+    assert.equal(await tap.getAttribute("data-flying"), null);
+    if (!mobile)
+      assert.ok(
+        await page.evaluate(() =>
+          document.body.dispatchEvent(
+            new WheelEvent("wheel", {
+              deltaY: 120,
+              cancelable: true,
+              bubbles: true,
+            }),
+          ),
+        ),
+      );
+    await visible(page, tap);
+    assert.deepEqual(log.errors, []);
+    console.log(
+      "PASS ·",
+      isWebkit ? "WebKit" : "Chromium",
+      mobile ? "touch" : "mouse",
+      "quiet zone, gesture release, fixed dock pixels, footer and reduced motion",
+    );
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}

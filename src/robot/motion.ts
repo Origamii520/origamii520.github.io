@@ -14,8 +14,8 @@ const joints = [
   "turn",
   "left",
   "right",
-  "pointX",
-  "pointY",
+  "leftAim",
+  "rightAim",
   "bank",
 ] as const;
 
@@ -42,6 +42,7 @@ export function animate(
   );
   const frame = { ...still, dark, lift: view.lift, bank: view.bank };
   const goal = { ...frame };
+  const drive = { ...frame };
   let last = 0,
     raf = 0,
     timer = 0,
@@ -53,6 +54,7 @@ export function animate(
     fastFrames = 0,
     compact = view.docked,
     previousSize = 0;
+  let rightHand = false;
   let cursor: { x: number; y: number } | undefined;
 
   function stop() {
@@ -103,21 +105,31 @@ export function animate(
         scaleCanvas();
       }
     }
-    const dt = last ? Math.min(0.05, elapsed / 1000) : 0.016;
+    const dt = last ? Math.max(0.001, Math.min(0.05, elapsed / 1000)) : 0.016;
     last = now;
-    // Filtering in seconds keeps the same response on 60 and 120 Hz displays.
+    // Direct manipulation gets a fast response. A two-stage arm drive
+    // eases into each swing and caps angular speed on sudden target jumps.
     for (const key of joints) {
-      const rate =
-        key === "left" || key === "right"
-          ? 12
-          : key === "turn"
-            ? goal.turn
-              ? 23
-              : 10
-            : key === "bank"
-              ? 13
-              : 16;
-      frame[key] = damp(frame[key], goal[key], rate, dt);
+      if (
+        key === "turn" ||
+        key === "bank" ||
+        key === "gazeX" ||
+        key === "gazeY"
+      ) {
+        const rate =
+          key === "turn" ? (goal.turn ? 23 : 10) : key === "bank" ? 16 : 19;
+        frame[key] = damp(frame[key], goal[key], rate, dt);
+      } else {
+        const aiming = key === "leftAim" || key === "rightAim";
+        const rate = aiming ? 31 : 24;
+        drive[key] = damp(drive[key], goal[key], rate, dt);
+        const next = damp(frame[key], drive[key], rate, dt);
+        const step = next - frame[key];
+        frame[key] =
+          aiming && Math.abs(step) > dt * 11
+            ? frame[key] + Math.sign(step) * dt * 11
+            : next;
+      }
     }
     frame.lift = view.lift;
     frame.seconds += dt;
@@ -125,7 +137,8 @@ export function animate(
       frame.progress += dt / durations[frame.action];
       // Blend out from the current pose, even mid-wave. Jumping to the final
       // part of a gesture would change the direction of the wrist instantly.
-      if (cursor && !pending && frame.progress > 0.16) returning = true;
+      if ((goal.left || goal.right) && !pending && frame.progress > 0.16)
+        returning = true;
       if (returning) frame.release += dt / 0.19;
       if (frame.progress >= 1 || frame.release >= 1) {
         returning = false;
@@ -181,15 +194,24 @@ export function animate(
     const y = 1.98 + (view.y - cursor.y) * scale;
     goal.gazeX = clamp(x / (2.9 + 5 * view.lift));
     goal.gazeY = clamp((y - 3.15) / (2.4 + 5 * view.lift));
-    // Limit the reach around the shoulder plane, preserving the direction
-    // even for a target at the opposite end of a wide desktop.
-    const reach = 7 / Math.max(7, Math.abs(x), Math.abs(y - 2.34));
-    goal.pointX = x * reach;
-    goal.pointY = 2.34 + (y - 2.34) * reach;
-    const right = x > 0.28 || (x > -0.28 && goal.right > 0);
-    const overFace = Math.abs(x) < 0.86 && y > 2.6 && y < 4.25;
-    goal.left = right || overFace ? 0 : 1;
-    goal.right = right && !overFace ? 1 : 0;
+    // A soft quiet zone covers the face and torso, at every display size.
+    // Hysteresis keeps a target directly above the head on the same side.
+    const distance =
+      Math.hypot(x, Math.max(0, Math.abs(y - 2.06) - 1.03)) /
+      (1 + 0.42 * view.lift);
+    const quiet = frame.action ? 1.62 : 1.26;
+    const u = Math.min(1, Math.max(0, (distance - quiet) / 0.22));
+    const reach = u * u * (3 - 2 * u);
+    if (Math.abs(x) > 0.36) rightHand = x > 0;
+    goal.left = rightHand ? 0 : reach;
+    goal.right = rightHand ? reach : 0;
+    if (reach) {
+      // Each arm keeps its last elevation while lowering. Crossing from
+      // left to right cannot swing the trailing arm through the new target.
+      const aim = Math.atan2(y - 2.34, Math.max(0.42, Math.abs(x) - 0.66));
+      const key = rightHand ? "rightAim" : "leftAim";
+      goal[key] = Math.max(-1.21, Math.min(1.13, aim));
+    }
   }
 
   scaleCanvas();
@@ -212,15 +234,16 @@ export function animate(
     },
     point(x: number, y: number, touch: boolean, down: boolean) {
       cursor = { x, y };
-      if (frame.action && !pending && down) returning = true;
       project();
+      if (frame.action && !pending && down && (goal.left || goal.right))
+        returning = true;
       clearTimeout(homeTimer);
       homeTimer = window.setTimeout(rest, touch ? 1800 : 2450);
       request();
     },
     rest,
     play(action: Trick | null) {
-      if (!action && frame.action === null) return;
+      if (frame.action === action && !returning) return;
       if (frame.action) {
         pending = action;
         returning = true;

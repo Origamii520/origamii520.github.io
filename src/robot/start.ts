@@ -38,6 +38,9 @@ export function startCharacter() {
     startY = 0,
     previous = 0,
     dragWidth = 1;
+  let releaseX = 0,
+    releaseY = 0,
+    ignoreJitter = false;
   let generation = 0,
     autoTurn = 0,
     autoPose = 0;
@@ -257,7 +260,10 @@ export function startCharacter() {
     ?.addEventListener("click", () => gesture("wave", true));
 
   tap.addEventListener("pointerdown", (e) => {
-    if ((!engine && !docked) || !e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0) return;
+    hit = true;
+    moved = false;
+    if (!engine && !docked) return;
     clearTimeout(autoTurn);
     carrying = docked;
     startX = e.clientX;
@@ -267,9 +273,8 @@ export function startCharacter() {
     dragWidth = travel.view.height * (740 / 540) * 0.68;
     hit =
       carrying ||
-      Math.abs(startX - travel.view.x) < 0.24 * dragWidth ||
+      Math.abs(startX - travel.view.x) < 0.26 * travel.view.height ||
       Math.abs(angle) > 0.01;
-    moved = false;
     if (!hit) {
       engine?.point(e.clientX, e.clientY, e.pointerType === "touch", true);
       releaseTurn();
@@ -282,7 +287,8 @@ export function startCharacter() {
     if (pointer !== e.pointerId) return;
     const dx = e.clientX - startX;
     if (!moved) {
-      if (Math.hypot(dx, carrying ? e.clientY - startY : 0) < 5) return;
+      const slop = e.pointerType === "touch" ? 9 : 6;
+      if (Math.hypot(dx, carrying ? e.clientY - startY : 0) < slop) return;
       moved = true;
       tap.classList.add("dragging");
       engine?.play(null);
@@ -302,7 +308,11 @@ export function startCharacter() {
     carrying = false;
   }
   const finish = (e: PointerEvent) => {
-    if (e.pointerId === pointer) finishDrag(e.type === "pointercancel");
+    if (e.pointerId !== pointer) return;
+    releaseX = e.clientX;
+    releaseY = e.clientY;
+    ignoreJitter = e.type === "pointerup";
+    finishDrag(!ignoreJitter);
   };
   tap.addEventListener("pointerup", finish);
   tap.addEventListener("pointercancel", finish);
@@ -324,7 +334,7 @@ export function startCharacter() {
     releaseTurn();
   });
   tap.addEventListener("click", (e) => {
-    if (!e.detail || (!moved && (hit || !engine))) gesture("wave");
+    if (!e.detail || (!moved && (hit || !engine))) gesture("wave", true);
     moved = false;
   });
 
@@ -338,35 +348,59 @@ export function startCharacter() {
     if (!engine || pointer !== -1 || document.fullscreenElement) return;
     if (target instanceof Element && target.closest(".tricks,dialog")) return;
     // Do not turn a press on the model into a point before drag detection.
-    if (target === tap && down) return;
+    if (down && target instanceof Node && tap.contains(target)) return;
+    if (ignoreJitter && !down && Math.hypot(x - releaseX, y - releaseY) < 14)
+      return;
+    ignoreJitter = false;
     if (angle) turn(0);
     engine.point(x, y, touch, down);
   }
+  // Let the browser distinguish the start of a swipe from a tap. Quick
+  // taps point on release, a held finger tracks after a short grace period.
+  let touchTimer = 0;
+  function clearTouch() {
+    clearTimeout(touchTimer);
+    touchTimer = 0;
+  }
   const follow = (e: PointerEvent) => {
     if (!e.isPrimary || e.buttons > 1) return;
-    point(
-      e.clientX,
-      e.clientY,
-      e.pointerType === "touch",
-      e.type === "pointerdown",
-      e.target,
-    );
+    const touch = e.pointerType === "touch",
+      down = e.type === "pointerdown";
+    if (touch && down) {
+      clearTouch();
+      if (e.target instanceof Node && tap.contains(e.target)) return;
+      touchTimer = window.setTimeout(() => {
+        touchTimer = 0;
+        point(e.clientX, e.clientY, true, true, e.target);
+      }, 68);
+    } else if (!touch || !touchTimer)
+      point(e.clientX, e.clientY, touch, down, e.target);
   };
   const passive = { passive: true, capture: true };
   window.addEventListener("pointermove", follow, passive);
   window.addEventListener("pointerdown", follow, passive);
-  // Browsers may cancel touch pointers once native scrolling has begun.
-  // Continue observing the finger without preventing a scroll or pinch.
   window.addEventListener(
-    "touchmove",
+    "pointerup",
     (e) => {
-      if (e.touches.length !== 1) return;
-      const finger = e.touches[0];
-      point(finger.clientX, finger.clientY, true, false, e.target);
+      if (touchTimer && e.isPrimary && e.pointerType === "touch") {
+        clearTouch();
+        point(e.clientX, e.clientY, true, true, e.target);
+      }
+    },
+    passive,
+  );
+  window.addEventListener(
+    "pointercancel",
+    (e) => {
+      if (e.isPrimary && e.pointerType === "touch") {
+        clearTouch();
+        engine?.rest();
+      }
     },
     passive,
   );
   function relax() {
+    clearTouch();
     finishDrag(true);
     if (angle) turn(0);
     engine?.rest();

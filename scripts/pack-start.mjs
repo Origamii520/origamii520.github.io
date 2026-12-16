@@ -36,7 +36,7 @@ const app = renderToString(createElement(App, { snapshot: true })).replace(
 unlinkSync(server);
 async function bundle(name, define = {}) {
   const result = await build({
-    entryPoints: ["src/robot/" + name + ".ts"],
+    entryPoints: ["src/" + name + ".ts"],
     write: false,
     bundle: true,
     format: "esm",
@@ -47,9 +47,12 @@ async function bundle(name, define = {}) {
   });
   return result.outputFiles[0].text;
 }
-const worker = await bundle("worker");
-const prime = await bundle("prime", { __XQ_SOURCE__: JSON.stringify(worker) });
-const controls = await bundle("startup");
+const worker = await bundle("robot/worker");
+const prime = await bundle("robot/prime", {
+  __XQ_SOURCE__: JSON.stringify(worker),
+});
+const controls = await bundle("robot/startup");
+const interactions = await bundle("interactions");
 const inline = (code) =>
   "<script>(()=>{" +
   code.replace(/<\\?\/script/gi, "<\\/script") +
@@ -90,7 +93,12 @@ const detail = split
   : "";
 const ready = app.replace(
   "</section>",
-  () => "</section>" + inline(prime) + inline(controls) + detail,
+  () =>
+    "</section>" +
+    inline(prime) +
+    inline(controls) +
+    inline(interactions) +
+    detail,
 );
 // Let the preload scanner queue the three responsive gallery views in
 // parallel, even before their containers have arrived in the HTML stream.

@@ -800,6 +800,18 @@ export function Plan({
         draft.map((n) => (
           <rect key={n} {...tile(n)} fill="var(--track)" opacity=".48" />
         ))}
+      {draft.length > 0 && (
+        <circle
+          className="pick-pulse"
+          cx={cx(draft[0])}
+          cy={cy(draft[0])}
+          r="17"
+          fill="none"
+          stroke="var(--track)"
+          strokeWidth="3"
+          pointerEvents="none"
+        />
+      )}
       {enabled && cursor !== null && (
         <rect
           {...tile(cursor)}

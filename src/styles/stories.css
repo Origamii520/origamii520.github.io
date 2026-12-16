@@ -596,6 +596,13 @@ footer .text-link {
   font-size: 13px;
 }
 
+/* Keep both lower corners free for the draggable companion at the end
+   of the page, where the visitor cannot scroll a link out from under it. */
+@media (min-width: 651px) and (max-width: 1439px) {
+  footer {
+    padding-inline: max(0px, 108px - var(--edge));
+  }
+}
 @media (max-width: 1040px) {
   .story {
     gap: 5%;
@@ -867,8 +874,18 @@ footer .text-link {
     background-position: 68% center;
   }
   footer {
-    padding-block: 18px;
+    display: grid;
+    grid-template-columns: auto auto;
+    column-gap: 8px;
+    justify-content: center;
+    padding-block: 15px 20px;
     font-size: 12px;
+  }
+  footer .text-link {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: center;
+    min-height: 44px;
   }
   footer .brand {
     flex-shrink: 0;

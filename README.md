@@ -21,7 +21,9 @@ Use Node.js 22 with npm. Install with `npm ci` and start the development server 
 ### Interaction and appearance
 
 - XQ is an original procedural humanoid. Its head and arms follow a pointer or touch across the portfolio. Drag horizontally on the home model or use the left and right arrow keys to turn it. XQ starts facing forward again 1.7 seconds after release. A new target or gesture also ends a manual turn. Home resets immediately. The three buttons trigger wave, heart and bow gestures.
-- Scrolling away from the hero moves that same model to the lower right. The flight path follows scroll position in both directions, with a different arc for a left corner. Drag the compact model to another corner or use the arrow keys. Tap it to wave. Home restores the default corner. The preferred corner lasts for the current page visit. Reduced motion and the pause control keep the static model in the hero.
+- A single fixed WebGL surface follows scroll position in both directions, outside the clipped hero. XQ settles in the lower right and stays in the chosen corner until the visitor moves it. Drag the compact model or use the arrow keys to switch corners. Tap it to wave. Home restores the default corner. With reduced motion or a manual pause, a static pose switches to the corner once the home model leaves the viewport.
+- Near XQ's face and torso only the gaze follows the pointer. Each hand has a separate, speed-limited aim. Both arm segments share a hinge axis. A single joint-space pose drives pointing, gestures and the static renders. To refresh the eight fallback poses and the inline preview, run `node scripts/render-xq.mjs` with Chromium, then rebuild.
+- `src/interactions.ts` smooths discrete vertical wheel steps. Trackpad gestures, touch scrolling, zoom and keyboard navigation keep their native behavior. Nearby headings attract a released scroll within a short range. New input cancels the landing. `src/feedback.ts` adds press and release feedback without delaying activation. Reduced motion disables these springs.
 - `scripts/pack-start.mjs` renders the component tree to HTML, puts the hero styles first and embeds XQ's controller and WebGL 2 renderer immediately after the hero. The gallery accepts input while the rest of the page hydrates. Its three images have inline previews and responsive AVIF and WebP sources.
 - `src/robot/prime.ts` starts a single rendering worker while the remaining controller code arrives. XQ uses a joint palette to transform its rigid parts in one mesh. The same module can render on the main thread, and static poses remain interactive with reduced motion or no WebGL. The renderer changes the resolution and draws the next frame together. Once the compact model is still, it stops drawing until it receives input.
 - `src/robot/flight.ts` shares the robot's screen position with its gaze and arm targets. It checks nearby text, links, video and map controls when scrolling settles. Pointer movement and scrolling leave the original hero layout intact.
@@ -56,6 +58,7 @@ npm run verify:startup
 npm run verify:recovery
 npm run verify:profile
 npm run verify:xq
+npm run verify:interactions
 npm run verify:map
 npm run verify:visual
 PORTFOLIO_BROWSER=webkit npm run verify
@@ -63,6 +66,7 @@ PORTFOLIO_BROWSER=webkit npm run verify:startup
 PORTFOLIO_BROWSER=webkit npm run verify:recovery
 PORTFOLIO_BROWSER=webkit npm run verify:profile
 PORTFOLIO_BROWSER=webkit npm run verify:xq
+PORTFOLIO_BROWSER=webkit npm run verify:interactions
 PORTFOLIO_BROWSER=webkit npm run verify:map
 ```
 

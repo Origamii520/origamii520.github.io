@@ -33,12 +33,11 @@ export class Vec3 {
   addScaledVector(v: Vec3, k: number) {
     return this.set(this.x + k * v.x, this.y + k * v.y, this.z + k * v.z);
   }
-  lerp(v: Vec3, k: number) {
-    return this.set(
-      this.x + (v.x - this.x) * k,
-      this.y + (v.y - this.y) * k,
-      this.z + (v.z - this.z) * k,
-    );
+  // Rotate in an orthonormal plane. The destination may alias either axis.
+  inPlane(u: Vec3, v: Vec3, angle: number) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    return this.set(u.x * c + v.x * s, u.y * c + v.y * s, u.z * c + v.z * s);
   }
   crossVectors(a: Vec3, b: Vec3) {
     return this.set(
@@ -54,11 +53,6 @@ export class Vec3 {
       m[1] * x + m[5] * y + m[9] * z + m[13] * w,
       m[2] * x + m[6] * y + m[10] * z + m[14] * w,
     );
-  }
-  rotateY(angle: number) {
-    const c = Math.cos(angle),
-      s = Math.sin(angle);
-    return this.set(c * this.x + s * this.z, this.y, c * this.z - s * this.x);
   }
 }
 

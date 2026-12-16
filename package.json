@@ -16,6 +16,7 @@
     "verify:map": "node scripts/verify-mapping.mjs",
     "verify:profile": "node scripts/verify-personalization.mjs",
     "verify:xq": "node scripts/verify-companion.mjs",
+    "verify:interactions": "node scripts/verify-interactions.mjs",
     "verify:visual": "node scripts/visual-check.mjs"
   },
   "dependencies": {
