@@ -117,7 +117,8 @@ export function attachVideo(
   let next = 0,
     loading = -1,
     complete = false;
-  let stopped = false;
+  let stopped = false,
+    leaving = false;
   // Hide a round trip for the next fragment on high-latency links. Only
   // advance one response, after playback starts. The reader is still ordered.
   let upcoming:
@@ -135,6 +136,7 @@ export function attachVideo(
   function lookAhead() {
     if (
       stopped ||
+      leaving ||
       native ||
       conserve ||
       upcoming ||
@@ -226,6 +228,7 @@ export function attachVideo(
     const cached = lead && (await lead.response.catch(() => undefined));
     const warm = cached?.clone() ?? (await early);
     job.throwIfAborted();
+    if (leaving) throw new DOMException("Page leaving", "AbortError");
     const response =
       warm ??
       (await download(
@@ -257,7 +260,8 @@ export function attachVideo(
     return 0;
   }
   function pump() {
-    if (native || stopped || !buffer || loading !== -1 || complete) return;
+    if (native || stopped || leaving || !buffer || loading !== -1 || complete)
+      return;
     const position = el.readyState ? el.currentTime : at;
     if (next === film.timeline.length) {
       complete = true;
@@ -283,6 +287,14 @@ export function attachVideo(
           stopped
         )
           return;
+        // WebKit can cancel fetch before pagehide during a reload. Never
+        // start a new transfer in the departing document. A restored tab
+        // may continue this same fragment at the last decoded byte.
+        if (leaving) {
+          clearTimeout(timeout);
+          window.addEventListener("pageshow", recover, { once: true, signal });
+          return;
+        }
         controller.abort();
         if (retry || buffer?.updating) progressive();
         else {
@@ -352,6 +364,19 @@ export function attachVideo(
         }
       },
       { once: true, signal },
+    );
+    const leave = () => {
+      leaving = true;
+    };
+    window.addEventListener("beforeunload", leave, { signal });
+    window.addEventListener("pagehide", leave, { signal });
+    window.addEventListener(
+      "pageshow",
+      () => {
+        leaving = false;
+        pump();
+      },
+      { signal },
     );
     el.addEventListener("seeking", jump, { signal });
     el.addEventListener("timeupdate", pump, { signal });

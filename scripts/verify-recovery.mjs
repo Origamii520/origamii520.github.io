@@ -92,6 +92,29 @@ try {
     console.log(
       "PASS · slow preview kept on play and interrupted fragment resumed at byte 32768",
     );
+
+    // Hold a real media request across reload. WebKit rejects the old fetch
+    // before pagehide. A retry from that document triggers a page error.
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const segment = "**/streams/sport-*/1.m4s";
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(segment, async (route) => {
+      await gate;
+      await route.abort().catch(() => {});
+    });
+    await page.locator(".clip").nth(3).click();
+    const started = page.waitForRequest(segment);
+    await poster.click();
+    await started;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    release();
+    await poster.waitFor();
+    assert.deepEqual(errors, []);
+    console.log("PASS · reload cancels pending media without a stale retry");
   }
   await page.close();
 
