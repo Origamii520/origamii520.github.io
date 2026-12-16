@@ -9,6 +9,8 @@ const clamp = (n: number, lo: number, hi: number) =>
 
 function scrolling() {
   const root = document.documentElement;
+  const frameTime = () =>
+    Number(document.timeline.currentTime) || performance.now();
   const maximum = () => Math.max(0, root.scrollHeight - root.clientHeight);
   const excluded = (target: EventTarget | null) =>
     reduce.matches ||
@@ -23,8 +25,9 @@ function scrolling() {
     timer = 0,
     origin = 0,
     expected = 0;
-  let native = false,
-    touching = false,
+  let native: "pan" | "trackpad" | null = null;
+  let touching = false,
+    tail = 0,
     previous = 0,
     previousTime = 0,
     speed = 0;
@@ -34,7 +37,7 @@ function scrolling() {
     target = 0,
     velocity = 0,
     time = 0;
-  let considerLanding = false,
+  let landAt = Infinity,
     anchor: number | undefined,
     limit = 0;
 
@@ -42,7 +45,10 @@ function scrolling() {
     cancelAnimationFrame(raf);
     clearTimeout(timer);
     raf = 0;
-    native = touching = considerLanding = false;
+    native = null;
+    tail = 0;
+    touching = false;
+    landAt = Infinity;
     anchor = undefined;
   }
   function interrupted() {
@@ -58,18 +64,23 @@ function scrolling() {
 
   // Align only near the edge approached by this gesture. Never pull the
   // reader back to a heading they just left, or across a long section.
-  function nearby(destination: number) {
+  function nearby(destination: number, finger = false) {
+    const distance = destination - origin;
     if (
       reduce.matches ||
       touching ||
       document.hidden ||
       document.fullscreenElement ||
-      Math.abs(destination - origin) < 12
+      Math.abs(distance) < 26
     )
       return;
     const y = scrollY,
       max = maximum(),
-      range = Math.min(48, innerHeight * 0.056);
+      range = Math.min(
+        finger ? 124 : 108,
+        innerHeight * (finger ? 0.15 : 0.125),
+        Math.abs(distance) * 0.85 + 8,
+      );
     if (y < 0 || y > max) return;
     const bar = document
       .querySelector("header")!
@@ -86,25 +97,30 @@ function scrolling() {
       );
       if (
         Math.abs(at - destination) < Math.abs(gap) &&
-        Math.abs(origin - at) > range + 4
+        (at - origin) * Math.sign(distance) > 28
       )
         gap = at - destination;
     }
-    const passed = gap * (destination - origin) < 0;
-    if (Math.abs(gap) <= range * (passed ? 0.68 : 1)) return destination + gap;
+    // Give a heading more pull ahead of the reader than behind them.
+    const passed = gap * distance < 0;
+    if (Math.abs(gap) <= (passed ? Math.min(38, range * 0.4) : range))
+      return destination + gap;
   }
 
   // Same integrator for a notch and the end of an approach. The spring
   // keeps its velocity when a nearby heading becomes the destination.
   function glide(now: number) {
     if (interrupted()) return cancel();
+    if (now - time < 3) {
+      raf = requestAnimationFrame(glide);
+      return;
+    }
     if (
-      considerLanding &&
-      now - lastWheel >= 68 &&
-      Math.abs(position - target) < 62 &&
-      Math.abs(velocity) < 1.1
+      now >= landAt &&
+      Math.abs(position - target) < 54 &&
+      Math.abs(velocity) < 0.86
     ) {
-      considerLanding = false;
+      landAt = Infinity;
       anchor = nearby(target);
     }
     const dt = clamp(now - time, 2, 42);
@@ -112,8 +128,8 @@ function scrolling() {
     const to = anchor ?? target;
     // Critical damping for free scrolling, a few pixels of rebound for
     // headings. Integrate analytically so 60 and 120 Hz cover equal ground.
-    const rate = anchor === undefined ? 0.029 : 0.021;
-    const frequency = anchor === undefined ? 0 : 0.019;
+    const rate = anchor === undefined ? 0.023 : 0.0155;
+    const frequency = anchor === undefined ? 0 : 0.0184;
     const error = position - to,
       slope = velocity + rate * error;
     const decay = Math.exp(-rate * dt);
@@ -141,12 +157,17 @@ function scrolling() {
     velocity = 0;
     time = now - 8;
     limit = maximum();
-    raf = requestAnimationFrame(glide);
   }
   function push(delta: number, now: number) {
-    if (!raf || delta * (target - position) < 0 || interrupted()) start(now);
+    if (!raf || delta * ((anchor ?? target) - position) < 0 || interrupted())
+      start(now);
+    // Continue from the actual position when a new notch interrupts a
+    // heading. Don't make up the old remaining distance a second time.
+    if (anchor !== undefined) target = position;
+    // During a run of notches, leave enough time for the next one before
+    // aiming for a heading. A single notch can start settling sooner.
+    landAt = now + (raf ? clamp(now - lastWheel + 38, 130, 170) : 104);
     lastWheel = now;
-    considerLanding = true;
     anchor = undefined;
     const lag = Math.max(Math.abs(delta), innerHeight * 0.82);
     target = clamp(
@@ -154,28 +175,40 @@ function scrolling() {
       Math.max(0, position - lag),
       Math.min(limit, position + lag),
     );
-    velocity += (target - position) * 0.002;
+    velocity += delta * (raf ? 0.0025 : 0.0045);
     velocity =
       Math.sign(delta) *
-      Math.min(Math.abs(velocity), Math.abs(target - position) * 0.029);
+      Math.min(Math.abs(velocity), Math.abs(target - position) * 0.023);
+    if (!raf) glide(now);
   }
-  function beginNative() {
+  function beginNative(kind: "pan" | "trackpad") {
     cancel();
-    native = true;
+    native = kind;
     previous = origin = scrollY;
     previousTime = performance.now();
     speed = 0;
   }
+  function settle() {
+    if (!native || touching) return;
+    clearTimeout(timer);
+    const y = scrollY,
+      at = nearby(y, native === "pan");
+    native = null;
+    const now = frameTime();
+    if (at !== undefined) {
+      if (Math.abs(at - y) >= 1) {
+        start(now);
+        anchor = at;
+        glide(now);
+      }
+    } else if (tail && y > 0 && y < maximum()) {
+      // Only a short release without any native momentum gets this tail.
+      push(tail, now);
+    }
+  }
   function afterNative() {
     clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      native = false;
-      const at = nearby(scrollY);
-      if (at !== undefined && Math.abs(at - scrollY) >= 1) {
-        start(performance.now());
-        anchor = at;
-      }
-    }, 92);
+    timer = window.setTimeout(settle, native === "pan" ? 60 : 88);
   }
   function wheel(event: WheelEvent) {
     if (
@@ -189,7 +222,7 @@ function scrolling() {
       excluded(event.target)
     )
       return cancel();
-    const now = performance.now(),
+    const now = frameTime(),
       mode = event.deltaMode,
       amount = Math.abs(event.deltaY);
     // Preserve native trackpad acceleration and momentum, including the
@@ -198,12 +231,12 @@ function scrolling() {
       mode !== 0 ||
       (!event.deltaX &&
         Number.isInteger(amount) &&
-        amount >= 40 &&
-        (amount % 10 === 0 || amount % 53 === 0) &&
-        now - preciseAt > 160);
+        amount >= 36 &&
+        now - preciseAt > 180);
     if (!notch || !event.cancelable) {
       preciseAt = now;
-      if (!native || now - lastWheel > 170) beginNative();
+      if (native !== "trackpad" || now - lastWheel > 170)
+        beginNative("trackpad");
       lastWheel = now;
       afterNative();
       return;
@@ -230,7 +263,19 @@ function scrolling() {
         previousTime = now;
         previous = scrollY;
       }
-      if (!touching) afterNative();
+      if (!touching) {
+        tail = 0;
+        afterNative();
+      }
+    },
+    { passive: true },
+  );
+  // scrollend follows the browser's momentum phase. The quiet timer also
+  // covers engines which don't report this event for a finger swipe.
+  window.addEventListener(
+    "scrollend",
+    () => {
+      if (native === "pan" && !touching) settle();
     },
     { passive: true },
   );
@@ -238,7 +283,7 @@ function scrolling() {
     "touchstart",
     (e) => {
       if (e.touches.length !== 1 || excluded(e.target)) return cancel();
-      beginNative();
+      beginNative("pan");
       touching = true;
     },
     passive,
@@ -248,28 +293,28 @@ function scrolling() {
     () => {
       if (!touching) return;
       touching = false;
-      const y = scrollY;
-      // Supply only a tiny tail when the browser has supplied none. Native
-      // momentum will dispatch scroll and replace this timer before it fires.
+      const distance = scrollY - origin;
       if (
-        Math.abs(y - origin) > 12 &&
-        performance.now() - previousTime < 52 &&
-        Math.abs(speed) > 0.12
+        Math.abs(distance) > 30 &&
+        performance.now() - previousTime < 48 &&
+        Math.abs(speed) > 0.17 &&
+        speed * distance > 0
       ) {
-        timer = window.setTimeout(() => {
-          if (native && Math.abs(scrollY - y) < 1 && y > 0 && y < maximum()) {
-            const from = origin;
-            push(clamp(speed * 36, -19, 19), performance.now());
-            origin = from;
-          } else afterNative();
-        }, 45);
-      } else afterNative();
+        tail = clamp(speed * 51, -38, 38);
+      }
+      afterNative();
+    },
+    passive,
+  );
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType !== "touch") cancel();
     },
     passive,
   );
   for (const name of [
     "touchcancel",
-    "pointerdown",
     "keydown",
     "pagehide",
     "hashchange",

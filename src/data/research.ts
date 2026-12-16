@@ -16,10 +16,7 @@ export const research = [
     id: "aios",
     title: "Embedded AIOS",
     full: "System Architecture and Orchestration in Embedded AIOS: A Survey",
-    status: c(
-      "英文稿基本完成 · 拟投 JSA / ACM TECS",
-      "Manuscript largely complete · intended for JSA / ACM TECS",
-    ),
+    status: c("已完成 · JSA / ACM TECS", "Completed · JSA / ACM TECS"),
     role: c("第一作者", "First author"),
     text: c(
       "从硬件抽象、模型执行到智能体运行时，我梳理了嵌入式 AI 系统如何分配计算资源、调度任务并管理上下文。",

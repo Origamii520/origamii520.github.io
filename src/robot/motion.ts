@@ -46,6 +46,7 @@ export function animate(
   let last = 0,
     raf = 0,
     timer = 0,
+    compactTimer = 0,
     homeTimer = 0,
     pending: Trick | null = null,
     returning = false;
@@ -87,7 +88,7 @@ export function animate(
     const elapsed = now - last;
     // Base resolution changes on sustained frame pressure. Slowing down
     // between blinks should never count as missed interactive frames.
-    if (last && moving && elapsed < 180 && !compact) {
+    if (last && moving && elapsed < 180 && !compact && !view.lift) {
       if (elapsed > 26) {
         slowFrames += Math.min(4, elapsed / 20);
         fastFrames = 0;
@@ -166,8 +167,7 @@ export function animate(
     else request();
   }
   function scaleCanvas() {
-    // Two sizes with hysteresis avoid reallocating the WebGL surface for
-    // every scroll pixel. Supersample the small model for a clear face.
+    // Supersample the small model for a clear face.
     const h = compact ? view.mini : view.full;
     if (!h) return;
     const w = h * (740 / 540);
@@ -219,7 +219,20 @@ export function animate(
   document.addEventListener("visibilitychange", visibility);
   return {
     layout() {
-      compact = view.height <= view.mini * (compact ? 1.4 : 1.18);
+      // Keep the full surface throughout the flight, even when the scroll
+      // briefly reverses at the dock. Downsize only after a quiet landing.
+      if (!view.docked) {
+        if (compactTimer) clearTimeout(compactTimer);
+        compactTimer = 0;
+        if (view.height > view.mini * 1.04) compact = false;
+      } else if (!compact && !compactTimer) {
+        compactTimer = window.setTimeout(() => {
+          compactTimer = 0;
+          compact = true;
+          scaleCanvas();
+          request();
+        }, 800);
+      }
       const resized = previousSize !== (compact ? view.mini : view.full);
       if (resized) scaleCanvas();
       goal.bank = view.bank;
@@ -266,6 +279,7 @@ export function animate(
     },
     dispose() {
       stop();
+      clearTimeout(compactTimer);
       clearTimeout(homeTimer);
       document.removeEventListener("visibilitychange", visibility);
       stage.dispose();

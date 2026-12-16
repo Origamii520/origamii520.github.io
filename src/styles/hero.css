@@ -290,6 +290,7 @@ nav a:hover::after {
   z-index: -1;
   inset: 79% 15% auto;
   height: 20%;
+  max-height: 100svh;
   border-radius: 100%;
   background: radial-gradient(ellipse 50% 50%, #e4ecfad9, transparent);
 }
@@ -315,7 +316,7 @@ nav a:hover::after {
   border-color: #68a4fa4a;
 }
 .robot-tap {
-  /* The scroll position is the clock. Never ease the transform twice. */
+  /* The flight controller owns translation and scale, including reversal. */
   transition: none;
   display: block;
   position: relative;
@@ -343,8 +344,7 @@ nav a:hover::after {
   touch-action: none;
   -webkit-touch-callout: none;
 }
-.robot-tap:is([data-flying], [data-docked])::after {
-  content: "";
+.xq-glow {
   position: absolute;
   z-index: -1;
   width: 148%;
@@ -353,7 +353,8 @@ nav a:hover::after {
   top: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  opacity: var(--lift);
+  opacity: 0;
+  will-change: opacity;
   border-radius: 50%;
   background:
     radial-gradient(
@@ -931,6 +932,51 @@ body:has(> .robot-tap:is(:focus-visible, :hover, .dragging)) .xq-hint,
   .hero .identity,
   .hero .identity:lang(en) {
     gap: 13px;
+  }
+}
+
+/* Fit the gesture bar before takeoff in short landscape viewports. */
+@media (min-width: 721px) and (max-height: 630px) {
+  .opening {
+    min-height: max(350px, 100svh);
+    padding-block: calc(var(--bar) + 8px) 12px;
+  }
+  .hero-copy,
+  .companion {
+    margin-top: 0;
+  }
+  .studio {
+    width: clamp(218px, calc((100svh - var(--bar) - 90px) * 1.37), 128%);
+    margin-top: 0;
+  }
+  .tricks {
+    margin-top: 5px;
+  }
+  .hero .identity,
+  .hero .identity:lang(en) {
+    margin-block: clamp(9px, 3.5svh, 22px);
+    gap: 1.8vw;
+  }
+  .hero-portrait {
+    width: min(11vw, 22svh);
+  }
+  .hero .identity h1 span {
+    font-size: min(6.2vw, 12svh);
+  }
+  .hero .identity h1 em {
+    font-size: min(5vw, 9svh);
+  }
+  .hero .identity h1:lang(en) span {
+    font-size: min(4.3vw, 9svh);
+  }
+  .hero .identity h1:lang(en) em {
+    font-size: min(3.4vw, 7svh);
+  }
+  .actions {
+    margin-top: clamp(10px, 3.7svh, 23px);
+  }
+  .explore {
+    display: none;
   }
 }
 

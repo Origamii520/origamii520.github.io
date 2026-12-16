@@ -23,6 +23,10 @@ try {
     if (lang === "en")
       await page.getByRole("button", { name: /Switch to English/ }).click();
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    assert.equal(
+      await page.locator("#research-aios .status").textContent(),
+      lang === "en" ? "Completed · JSA / ACM TECS" : "已完成 · JSA / ACM TECS",
+    );
     assert.doesNotMatch(
       await page.locator("body").innerText(),
       /实习|\bintern(ship)?\b|拟录取|拟入学|provisional/i,
@@ -134,6 +138,11 @@ try {
   ]) {
     await page.getByRole("button", { name: label, exact: true }).click();
     assert.equal(await page.locator("#projects article").count(), count);
+    if (label === "Research")
+      assert.equal(
+        await page.locator('a[href="#research-aios"] .status').textContent(),
+        await page.locator("#research-aios .status").textContent(),
+      );
   }
   await page
     .locator(".stills img")

@@ -54,6 +54,20 @@ async function scroll(page, to) {
     else window.scrollTo({ top: v, behavior: "instant" });
   }, to);
   await waitFrames(page);
+  // The reversible path interpolates between sparse scroll samples. Compare
+  // the two settled poses at the same scroll offset, even on a slow frame.
+  await tap(page).evaluate(async (el) => {
+    let last = el.style.transform,
+      stable = 0;
+    const start = performance.now();
+    while (stable < 3) {
+      await new Promise(requestAnimationFrame);
+      const next = el.style.transform;
+      stable = last === next ? stable + 1 : 0;
+      last = next;
+      if (performance.now() - start > 1100) throw Error("XQ did not settle");
+    }
+  });
   return centre(page);
 }
 async function drag(page, endX, endY) {
@@ -266,10 +280,12 @@ try {
     // A late font above the viewport can change scrollY while the browser
     // keeps the visible contact section exactly still. Check both edges.
     const contactPosition = () =>
-      phone.locator("#contact").evaluate((section) => [
-        section.getBoundingClientRect().top,
-        document.documentElement.scrollHeight - scrollY - innerHeight,
-      ]);
+      phone
+        .locator("#contact")
+        .evaluate((section) => [
+          section.getBoundingClientRect().top,
+          document.documentElement.scrollHeight - scrollY - innerHeight,
+        ]);
     const beforeDrag = await contactPosition();
     await touch("touchStart", corner.x, corner.y);
     for (let i = 1; i <= 12; i++) {

@@ -20,8 +20,12 @@ async function open(mobile = false) {
   page.setDefaultTimeout(Math.max(15000, timeout));
   await page.addInitScript(() => {
     const send = Worker.prototype.postMessage;
+    window.sizes = [];
     Worker.prototype.postMessage = function (message, ...args) {
-      if (message.kind === "frame") window.pose = { ...message.frame };
+      if (message.kind === "frame") {
+        window.pose = { ...message.frame };
+        if (message.size) window.sizes.push(message.size[0]);
+      }
       return send.call(this, message, ...args);
     };
     window.path = [];
@@ -48,6 +52,73 @@ async function wheel(page, dy) {
   await page.mouse.wheel(0, dy);
   await page.waitForTimeout(600);
   return page.evaluate(() => window.path);
+}
+
+async function flightPath(tap) {
+  const { out, back, sameCanvas, sizes } = await tap.evaluate(async (el) => {
+    const canvas = el.querySelector("canvas.ready");
+    const frame = () => new Promise(requestAnimationFrame);
+    const pose = () => {
+      const r = el.getBoundingClientRect();
+      return [r.x + r.width / 2, r.y + r.height / 2, r.height];
+    };
+    const end = document.getElementById("home").offsetHeight;
+    const move = (top) => scrollTo({ top, behavior: "instant" });
+    const out = [pose()];
+    // Leave three display frames between inputs, then jump back in one go.
+    // The same canvas must move in between events in both directions.
+    for (let i = 1; i <= 8; i++) {
+      move((i * end) / 8);
+      for (let j = 0; j < 4; j++) {
+        await frame();
+        out.push(pose());
+      }
+    }
+    const wait = async (arr, done) => {
+      const start = performance.now();
+      while (!done()) {
+        await frame();
+        arr.push(pose());
+        if (performance.now() - start > 1000) throw Error("XQ missed landing");
+      }
+    };
+    await wait(out, () => el.hasAttribute("data-docked"));
+    // A short stop at the corner before reversing should not cost a
+    // second pair of WebGL surface allocations.
+    await new Promise((done) => setTimeout(done, 360));
+    const back = [pose()];
+    move(0);
+    await wait(back, () => !el.hasAttribute("data-flying"));
+    return {
+      out,
+      back,
+      sameCanvas: canvas === el.querySelector("canvas.ready"),
+      sizes: window.sizes,
+    };
+  });
+  assert.ok(sameCanvas);
+  assert.ok(
+    sizes.every((width) => width === sizes[0]),
+    "surface size changed on a quick return",
+  );
+  const distance = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  const total = distance(out[0], out.at(-1));
+  assert.ok(total > 200 && distance(out[0], back.at(-1)) < 1);
+  for (const [path, direction, minimum] of [
+    [out, 1, 14],
+    [back, -1, 7],
+  ]) {
+    const steps = path.slice(1).map((pose, i) => {
+      assert.ok((pose[1] - path[i][1]) * direction >= -0.1, "vertical jump");
+      assert.ok((pose[2] - path[i][2]) * direction <= 0.1, "scale reversed");
+      return distance(pose, path[i]);
+    });
+    assert.ok(
+      steps.filter((s) => s > 0.05).length >= minimum,
+      JSON.stringify(steps),
+    );
+    assert.ok(Math.max(...steps) < total * 0.25, JSON.stringify(steps));
+  }
 }
 
 // A clipped fixed descendant can have a valid rectangle and be hit-testable
@@ -123,14 +194,27 @@ async function swipe(page) {
     }
     await page.waitForTimeout(150);
     const held = await page.evaluate(() => scrollY);
+    await page.evaluate(() => (window.path = []));
     await touch("touchEnd");
     await page.waitForTimeout(620);
-    return [held, await page.evaluate(() => scrollY)];
+    return [
+      held,
+      await page.evaluate(() => scrollY),
+      await page.evaluate(() => Math.max(...window.path)),
+    ];
   };
   const [held, at] = await gesture(heading - 166, 162);
   assert.ok(
     held < heading - 4 && held > heading - 44 && Math.abs(at - heading) <= 1,
     JSON.stringify({ held, at, heading }),
+  );
+  const [near, aligned, peak] = await gesture(heading - 260, 195);
+  assert.ok(
+    near < heading - 59 &&
+      Math.abs(aligned - heading) <= 1 &&
+      peak > heading + 2 &&
+      peak <= heading + 10,
+    JSON.stringify({ near, aligned, peak, heading }),
   );
   const [past, end] = await gesture(heading, 50);
   assert.ok(
@@ -212,10 +296,25 @@ try {
       "landscape fullscreen control must clear the dock",
     );
   }
+  await jump(landscape, 0);
+  await landscape.waitForSelector(".robot-tap:not([data-flying])");
+  assert.ok(
+    await landscape.locator(".tricks").evaluate((panel) => {
+      const r = panel.getBoundingClientRect();
+      return (
+        !panel.inert &&
+        r.bottom <= innerHeight &&
+        r.top >
+          document.querySelector(".robot-tap").getBoundingClientRect().bottom
+      );
+    }),
+    "landscape gesture bar must be visible below XQ",
+  );
   await landscape.close();
   console.log("PASS · delayed map on direct landscape entry");
   for (const mobile of [false, true]) {
     const { page, tap, log } = await open(mobile);
+    await flightPath(tap);
     await attention(page, tap, mobile);
     if (!mobile) {
       await page.mouse.move(470, 329);
@@ -243,6 +342,14 @@ try {
       );
       const leave = await wheel(page, 40);
       assert.equal(leave.at(-1), heading + 40);
+      await jump(page, heading - 208);
+      const near = await wheel(page, 120);
+      assert.ok(
+        Math.abs(near.at(-1) - heading) <= 1 &&
+          Math.max(...near) > heading + 3 &&
+          Math.max(...near) <= heading + 13,
+        JSON.stringify(near),
+      );
       await page.mouse.wheel(0, 240);
       await page.waitForFunction((y) => scrollY > y + 60, heading);
       await page.mouse.wheel(0, -120);
@@ -330,6 +437,8 @@ try {
       "contact",
     ]) {
       await jump(page, id);
+      if (!corner)
+        await page.waitForSelector(".robot-tap[data-docked]", { timeout: 950 });
       await page.waitForTimeout(255);
       const pos = await center(tap);
       if (corner)
@@ -385,6 +494,13 @@ try {
         ),
       );
     await visible(page, tap);
+    await jump(page, 125);
+    await page.evaluate(() => dispatchEvent(new Event("resize")));
+    await jump(page, 0);
+    assert.equal(
+      await page.locator(".tricks").evaluate((el) => el.inert),
+      false,
+    );
     assert.deepEqual(log.errors, []);
     console.log(
       "PASS ·",

@@ -255,6 +255,9 @@ try {
   const firstCanvas = await direct.locator("canvas.ready").elementHandle();
   await direct.locator("header .brand").click();
   await direct.waitForFunction(() => window.scrollY < 1);
+  await direct
+    .locator(".robot-tap:not([data-flying]) canvas.ready")
+    .waitFor({ timeout: 900 });
   assert.ok(
     await firstCanvas.evaluate(
       (el) =>
