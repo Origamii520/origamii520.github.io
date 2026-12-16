@@ -240,6 +240,13 @@
   background: var(--soft);
   color: var(--lab-blue);
 }
+/* Reserve a clear target on short landscape screens even when the
+   workshop arrives after XQ has already docked on a direct link. */
+@media (min-width: 786px) and (max-width: 1200px) and (max-height: 540px) {
+  .workshop:not(:fullscreen) .expand-map {
+    margin-inline-end: max(0px, 90px - var(--edge));
+  }
+}
 .workshop:fullscreen {
   background: var(--paper);
   padding: 4vh 4vw;

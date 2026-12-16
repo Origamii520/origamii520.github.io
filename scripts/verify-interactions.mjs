@@ -177,6 +177,43 @@ async function attention(page, tap, mobile) {
 
 try {
   await verifyJoints(browser);
+  // The map module can arrive after the first scroll has already ended.
+  const landscape = await browser.newPage({
+    viewport: { width: 844, height: 390 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  landscape.setDefaultTimeout(Math.max(15000, timeout));
+  await landscape.route("**/assets/Workshop-*.js", async (route) => {
+    await new Promise((done) => setTimeout(done, 650));
+    await route.continue();
+  });
+  await landscape.goto(new URL("#contributions", home).href, {
+    waitUntil: "domcontentloaded",
+  });
+  await landscape.waitForSelector(".robot-tap[data-docked] canvas.ready");
+  await landscape.waitForSelector(".mission-line");
+  const expand = landscape.locator(".expand-map");
+  if (await expand.isVisible()) {
+    assert.ok(
+      await expand.evaluate((button) => {
+        const r = button.getBoundingClientRect();
+        const xq = document.querySelector(".robot-tap").getBoundingClientRect();
+        return (
+          r.right < xq.left &&
+          button.contains(
+            document.elementFromPoint(
+              r.left + r.width / 2,
+              r.top + r.height / 2,
+            ),
+          )
+        );
+      }),
+      "landscape fullscreen control must clear the dock",
+    );
+  }
+  await landscape.close();
+  console.log("PASS · delayed map on direct landscape entry");
   for (const mobile of [false, true]) {
     const { page, tap, log } = await open(mobile);
     await attention(page, tap, mobile);
