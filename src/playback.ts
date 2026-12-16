@@ -88,12 +88,54 @@ export function attachVideo(
     loading = -1,
     complete = false;
   let stopped = false;
+  // Hide a round trip for the next fragment on high-latency links. Only
+  // advance one response, after playback starts. The reader is still ordered.
+  let upcoming:
+    | {
+        index: number;
+        controller: AbortController;
+        result: Promise<Response | undefined>;
+      }
+    | undefined;
+  const conserve = metered();
+  function cancelAhead() {
+    upcoming?.controller.abort();
+    upcoming = undefined;
+  }
+  function lookAhead() {
+    if (
+      stopped ||
+      native ||
+      conserve ||
+      upcoming ||
+      loading < 1 ||
+      el.paused ||
+      el.seeking ||
+      document.hidden
+    )
+      return;
+    const index = loading + 1;
+    if (
+      index >= film.timeline.length ||
+      startAt(film, index) - el.currentTime > 9
+    )
+      return;
+    const controller = new AbortController();
+    upcoming = {
+      index,
+      controller,
+      result: download(url(film, index), controller.signal, "low").catch(
+        () => undefined,
+      ),
+    };
+  }
   const play = () => {
     void el.play().catch(() => {
       /* Leave native controls for autoplay restrictions. */
     });
   };
   function release() {
+    cancelAhead();
     request?.abort();
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = "";
@@ -141,13 +183,20 @@ export function attachVideo(
       job.addEventListener("abort", done, { once: true });
     });
   }
-  async function read(i: number, job: AbortSignal) {
+  async function read(
+    i: number,
+    job: AbortSignal,
+    touch: () => void,
+    early?: Promise<Response | undefined>,
+  ) {
     const cached =
       i === 0 ? await leads.get(id)?.catch(() => undefined) : undefined;
     job.throwIfAborted();
     const response =
       cached?.clone() ??
+      (await early) ??
       (await download(url(film, i), job, el.readyState < 3 ? "high" : "auto"));
+    touch();
     if (!response.body) {
       await append(await response.arrayBuffer(), job);
       return;
@@ -158,6 +207,7 @@ export function attachVideo(
     for (;;) {
       const part = await reader.read();
       if (part.done) break;
+      touch();
       await append(part.value, job);
     }
   }
@@ -179,12 +229,20 @@ export function attachVideo(
     if (ahead(position) > (el.paused ? 3 : 12)) return;
     const i = next;
     loading = i;
-    const controller = (request = new AbortController());
-    // A stalled CDN request must not leave the player with no escape route.
-    const timeout = setTimeout(() => {
-      if (request === controller) progressive();
-    }, 18000);
-    void read(i, controller.signal)
+    const queued = upcoming?.index === i ? upcoming : undefined;
+    if (!queued) cancelAhead();
+    upcoming = undefined;
+    const controller = (request = queued?.controller ?? new AbortController());
+    // Watch for idle connections. A slow but progressing response is valid.
+    let timeout: number;
+    const touch = () => {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(() => {
+        if (request === controller) progressive();
+      }, 18000);
+    };
+    touch();
+    void read(i, controller.signal, touch, queued?.result)
       .then(() => {
         if (controller.signal.aborted) return;
         loading = -1;
@@ -214,6 +272,7 @@ export function attachVideo(
       pump();
       return;
     }
+    cancelAhead();
     request?.abort();
     if (stream?.readyState === "open") buffer.abort();
     complete = false;
@@ -241,6 +300,9 @@ export function attachVideo(
     );
     el.addEventListener("seeking", jump, { signal });
     el.addEventListener("timeupdate", pump, { signal });
+    el.addEventListener("timeupdate", lookAhead, { signal });
+    el.addEventListener("playing", lookAhead, { signal });
+    el.addEventListener("pause", cancelAhead, { signal });
     el.addEventListener("play", pump, { signal });
     el.addEventListener("waiting", pump, { signal });
     objectURL = URL.createObjectURL(stream);

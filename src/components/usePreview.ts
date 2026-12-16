@@ -30,8 +30,8 @@ export function usePreview(id: string) {
     if (!ref.current || metered() || !window.IntersectionObserver) return;
     let timer: number | undefined;
     const viewport = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
+      (entries) => {
+        if (!entries[entries.length - 1].isIntersecting) return;
         viewport.disconnect();
         prime(id);
         if (id !== "go2-map")

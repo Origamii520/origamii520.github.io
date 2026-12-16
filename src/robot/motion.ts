@@ -183,8 +183,8 @@ export function animate(
     );
     request();
   }
-  const observer = new IntersectionObserver(([entry]) => {
-    active = entry.isIntersecting;
+  const observer = new IntersectionObserver((entries) => {
+    active = entries[entries.length - 1].isIntersecting;
     if (active) rect = canvas.getBoundingClientRect();
     visibility();
   });

@@ -232,8 +232,8 @@ export function startCharacter() {
     attributeFilter: ["lang", "data-theme"],
   });
   update();
-  const observe = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+  const observe = new IntersectionObserver((entries) => {
+    visible = entries[entries.length - 1].isIntersecting;
     if (visible) {
       init();
       if (engine || broken) observe.disconnect();

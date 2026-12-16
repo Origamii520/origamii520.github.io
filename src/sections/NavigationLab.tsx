@@ -38,7 +38,8 @@ function LabStage({
     else {
       observer = new IntersectionObserver(
         (entries) => {
-          if (!entries[0]?.isIntersecting) return;
+          // Deep links and fast scrolls can deliver enter and exit together.
+          if (!entries.some((entry) => entry.isIntersecting)) return;
           observer?.disconnect();
           load();
         },

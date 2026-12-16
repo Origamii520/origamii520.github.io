@@ -9,6 +9,27 @@ try {
   });
   page.setDefaultTimeout(timeout);
   const { errors } = monitor(page);
+  // Reproduce a coalesced hidden + visible update during scroll restoration.
+  await page.addInitScript(() => {
+    const NativeObserver = window.IntersectionObserver;
+    window.IntersectionObserver = class extends NativeObserver {
+      constructor(callback, options) {
+        super((entries, observer) => {
+          const latest = entries.at(-1);
+          if (
+            latest.isIntersecting &&
+            latest.target.querySelector(".lab-loading")
+          ) {
+            window.batchedLab = true;
+            callback(
+              [{ target: latest.target, isIntersecting: false }, ...entries],
+              observer,
+            );
+          } else callback(entries, observer);
+        }, options);
+      }
+    };
+  });
   const media = [],
     shots = [];
   page.on("request", (r) => {
@@ -66,6 +87,11 @@ try {
         window.initialCanvas === document.querySelector(".robot-tap canvas"),
     ),
   );
+  await page
+    .locator("#contributions")
+    .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await page.locator(".mission-tabs").waitFor();
+  assert(await page.evaluate(() => window.batchedLab));
   assert.deepEqual(errors, []);
   await page.close();
   console.log(
