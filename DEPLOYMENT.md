@@ -23,6 +23,7 @@ npm run preview -- --port 4173
 node scripts/verify.mjs
 node scripts/verify-mapping.mjs
 node scripts/verify-personalization.mjs
+node scripts/verify-companion.mjs
 
 git add .
 git diff --cached --check
@@ -36,6 +37,7 @@ node scripts/verify.mjs https://origamii520.github.io/
 node scripts/verify-startup.mjs https://origamii520.github.io/
 node scripts/verify-mapping.mjs https://origamii520.github.io/
 node scripts/verify-personalization.mjs https://origamii520.github.io/
+node scripts/verify-companion.mjs https://origamii520.github.io/
 
 ## Authentication on another machine
 

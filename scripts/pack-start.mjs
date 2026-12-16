@@ -48,9 +48,8 @@ async function bundle(name, define = {}) {
   return result.outputFiles[0].text;
 }
 const worker = await bundle("worker");
-const controls = await bundle("startup", {
-  __XQ_SOURCE__: JSON.stringify(worker),
-});
+const prime = await bundle("prime", { __XQ_SOURCE__: JSON.stringify(worker) });
+const controls = await bundle("startup");
 const inline = (code) =>
   "<script>(()=>{" +
   code.replace(/<\\?\/script/gi, "<\\/script") +
@@ -91,7 +90,7 @@ const detail = split
   : "";
 const ready = app.replace(
   "</section>",
-  () => "</section>" + inline(controls) + detail,
+  () => "</section>" + inline(prime) + inline(controls) + detail,
 );
 // Let the preload scanner queue the three responsive gallery views in
 // parallel, even before their containers have arrived in the HTML stream.
@@ -119,8 +118,9 @@ console.log(
   "Through hero DOM",
   gzipSync(page.slice(0, page.indexOf("</section>"))).length,
   "bytes. Through XQ",
-  gzipSync(page.slice(0, page.indexOf("document.currentScript.remove()")))
-    .length,
+  gzipSync(
+    page.slice(0, page.indexOf(inline(controls)) + inline(controls).length),
+  ).length,
   "bytes.",
 );
 write(target, page);
@@ -129,6 +129,6 @@ console.log(
   "First response (gzipped)",
   gzipSync(page).length,
   "bytes including",
-  gzipSync(controls).length,
+  gzipSync(prime + controls).length,
   "bytes of XQ controls and renderer",
 );

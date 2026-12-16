@@ -14,6 +14,7 @@
     "verify:grid": "node --experimental-strip-types --test scripts/grid.test.mjs",
     "verify:map": "node scripts/verify-mapping.mjs",
     "verify:profile": "node scripts/verify-personalization.mjs",
+    "verify:xq": "node scripts/verify-companion.mjs",
     "verify:visual": "node scripts/visual-check.mjs"
   },
   "dependencies": {

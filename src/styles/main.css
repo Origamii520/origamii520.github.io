@@ -19,6 +19,22 @@
   src: url("@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2")
     format("woff2");
 }
+/* Match the width of the portrait's italic name before the web font lands.
+   Prevent a second line from shifting XQ on a slow first visit. */
+@font-face {
+  font-family: "Adjusted Georgia";
+  src: local("Georgia Italic"), local("Georgia-Italic");
+  font-style: italic;
+  size-adjust: 80%;
+}
+@font-face {
+  font-family: "Adjusted Times";
+  src:
+    local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"),
+    local("Liberation Serif Italic");
+  font-style: italic;
+  size-adjust: 89.7%;
+}
 :root {
   --paper: #fff;
   --paper-rgb: 255 255 255;
@@ -35,7 +51,7 @@
   --sans:
     Manrope, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Noto Sans CJK SC", sans-serif;
-  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --serif: "Instrument Serif", "Adjusted Georgia", "Adjusted Times", serif;
   --edge: clamp(28px, 7.3vw, 136px);
   --bar: 82px;
   --content: 1224px;

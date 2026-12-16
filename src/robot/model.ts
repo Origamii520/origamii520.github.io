@@ -457,7 +457,7 @@ function makeLeg(
   box(boot, p.charcoal, [0.148, 0.027, 0.027], 0.01, 0, 0.128, 0.397);
   const contact = shadow(boot, 1.05, 1.47, 0.79, 0, 0.08);
   const ao = shadow(boot, 1.71, 1.8, 0.26, 0, 0.078);
-  return { origin, ankle, thigh, shin, contact, ao };
+  return { origin, ankle, thigh, shin, boot, contact, ao };
 }
 
 export function makeRobot() {

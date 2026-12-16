@@ -63,11 +63,14 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
     gazeX: x,
     gazeY: y,
     turn,
+    lift,
+    bank,
+    release,
     dark,
     action,
     progress: t,
   } = frame;
-  const motion = hold(t, 0, 0.26, 0.71, 1);
+  const motion = hold(t, 0, 0.26, 0.71, 1) * (1 - ease(release));
   const wave = action === "wave" ? motion : 0;
   const bow = action === "bow" ? motion : 0;
   const heart = action === "heart" ? motion : 0;
@@ -75,46 +78,53 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
     breath = sin(s * 1.96);
   robot.heart.visible = heart > 0.08;
   robot.heart.scale.setScalar(heart * (1 + 0.09 * sin(t * PI * 7)));
-  const tilt = 0.07 * x + wave * 0.143 + 0.07 * heart;
-  const yaw = -0.21 + turn + 0.115 * x;
+  // Bank at the waist, pull up the feet and keep the face legible at the
+  // small scale. All targets interpolate to exactly the original standing rig.
+  const sail = Math.abs(bank);
+  const tilt = 0.07 * x + wave * 0.143 + 0.07 * heart + 0.066 * bank;
+  const yaw = -0.21 + turn + (0.115 + 0.13 * lift) * x + 0.22 * bank;
   root.rotation.y = yaw;
   hips.position.set(
     0.033 + 0.02 * x,
-    1.451 + 0.009 * breath - 0.091 * bow,
+    1.451 + 0.009 * breath - 0.091 * bow + (0.076 + 0.026 * breath) * lift,
     -0.094 * bow,
   );
-  hips.rotation.z = -0.026 - 0.016 * breath;
+  hips.rotation.z = -0.026 - 0.016 * breath - 0.1 * bank;
   hips.updateMatrix();
   chest.rotation.set(
-    0.451 * bow,
+    0.451 * bow + 0.085 * sail,
     0.104 * x - 0.034,
-    0.039 + 0.019 * breath - 0.048 * wave,
+    0.039 + 0.019 * breath - 0.048 * wave - 0.12 * bank,
   );
   chest.updateMatrix();
   transform.multiplyMatrices(hips.matrix, chest.matrix);
+  head.scale.setScalar(1 + 0.105 * lift);
   head.rotation.order = "YXZ";
   head.rotation.set(
     -0.032 - 0.237 * y + 0.053 * wave + 0.112 * bow,
     0.066 + 0.36 * x + 0.05 * heart + 0.022 * sin(s * 0.8),
     0.054 + tilt - 0.027 * breath,
   );
-  const blink = hold(s % 4.3, 2.63, 2.72, 2.76, 2.892);
+  const blink = (1 - lift) * hold(s % 4.3, 2.63, 2.72, 2.76, 2.892);
   eyes(x, y, blink, wave > 0.34 || heart > 0.55 || bow > 0.46);
   stain.material.setColor(dark ? 0x01040d : 0x2b4063);
-  stain.material.opacity = dark ? 0.87 : 0.35;
+  stain.material.opacity = (dark ? 0.87 : 0.35) * (1 - 0.77 * lift);
   bounce.material.setColor(dark ? 0x5289ec : 0x294774);
-  bounce.material.opacity = dark ? 0.35 : 0.135;
-  for (const { origin, ankle, thigh, shin, contact, ao } of legs) {
+  bounce.material.opacity = (dark ? 0.35 : 0.135) * (1 - 0.45 * lift);
+  for (const { origin, ankle, thigh, shin, boot, contact, ao } of legs) {
+    const side = Math.sign(ankle.x);
+    const rise = lift * (0.27 + side * 0.1) + 0.24 * sail;
+    to.copy(ankle);
+    to.y += rise;
+    to.z -= lift * (0.15 + side * 0.17) + sail * 0.4;
+    to.x -= bank * 0.32;
+    boot.position.copy(to);
+    boot.position.y -= ankle.y;
+    boot.rotation.x = 0.5 * rise;
+    contact.material.opacity = 0.79 * (1 - lift);
+    ao.material.opacity = 0.26 * (1 - lift);
     from.copy(origin).applyMatrix4(hips.matrix);
-    solve(
-      thigh,
-      shin,
-      from,
-      to.copy(ankle),
-      pole.set(ankle.x * 0.28, 0, 1),
-      0.627,
-      0.644,
-    );
+    solve(thigh, shin, from, to, pole.set(ankle.x * 0.28, 0, 1), 0.627, 0.644);
     contact.material.setColor(dark ? 0x000109 : 0x122243);
     ao.material.setColor(dark ? 0x000114 : 0x203962);
   }
@@ -122,9 +132,15 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
   for (const { s: side, base, upper, lower, origin, fingers } of arms) {
     const right = side === 1;
     const point = (right ? frame.right : frame.left) * (1 - motion);
-    const restWave = right ? 0 : (1 - frame.right) * (1 - motion) + wave;
+    const restWave = right
+      ? 0
+      : (1 - frame.right) * (1 - motion) * (1 - lift) + wave;
     from.copy(origin).applyMatrix4(transform);
-    to.set(side * 0.909, 1.298, 0.204 + 0.032 * breath);
+    to.set(
+      side * (0.909 + 0.24 * lift + 0.35 * sail),
+      1.298 + 0.25 * sail,
+      0.204 + 0.032 * breath - 0.41 * sail,
+    );
     let pitch = -1.618;
     normal.set(-side, 0, 0.245);
     if (!right) {
@@ -150,7 +166,11 @@ export function pose(robot: ReturnType<typeof makeRobot>, frame: Frame) {
       const dy = frame.pointY - from.y;
       const radius = Math.max(0.36, Math.hypot(dx, dy));
       const length = Math.min(Math.max(radius - 0.5, 0.35), 1.16);
-      const reach = (dx / radius) * length;
+      // Keep a raised wrist outside the visor while banking toward a target.
+      const clearance =
+        ease((dy - 0.3) / 0.85) *
+        (0.25 + 0.19 * lift + 0.23 * Math.max(0, side * bank));
+      const reach = side * Math.max(((side * dx) / radius) * length, clearance);
       const forward = 0.42 + 0.365 * (1 - clamp(radius / 1.5));
       to.lerp(
         other.set(

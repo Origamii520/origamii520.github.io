@@ -5,6 +5,9 @@ export type Frame = {
   gazeX: number;
   gazeY: number;
   turn: number;
+  lift: number;
+  bank: number;
+  release: number;
   left: number;
   right: number;
   pointX: number;
@@ -18,6 +21,9 @@ export const still: Frame = {
   gazeX: 0,
   gazeY: 0,
   turn: 0,
+  lift: 0,
+  bank: 0,
+  release: 0,
   left: 0,
   right: 0,
   pointX: -4,

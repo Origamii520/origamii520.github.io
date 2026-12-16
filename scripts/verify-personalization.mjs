@@ -232,7 +232,7 @@ try {
   assert.equal(attempts.length, 2);
   await offline.close();
 
-  // The project viewer should not download the renderer off screen.
+  // A deep link starts the compact XQ with no extra renderer download.
   const direct = await browser.newPage({
     viewport: { width: 1280, height: 800 },
   });
@@ -251,12 +251,20 @@ try {
     "/images/tracking.webp",
   );
   assert.deepEqual(renderers, []);
-  assert.equal(await direct.locator("canvas.ready").count(), 0);
+  await direct.locator(".robot-tap[data-docked] canvas.ready").waitFor();
+  const firstCanvas = await direct.locator("canvas.ready").elementHandle();
   await direct.locator("header .brand").click();
-  await direct.locator("canvas.ready").waitFor();
+  await direct.waitForFunction(() => window.scrollY < 1);
+  assert.ok(
+    await firstCanvas.evaluate(
+      (el) =>
+        el ===
+        document.querySelector(".robot-tap:not([data-flying]) canvas.ready"),
+    ),
+  );
   assert.deepEqual(directLog.errors, []);
   console.log(
-    "PASS · live 08:00/20:00, tab resume, time boundaries, reset, 6 linked marks, portrait, motion preference, WebGL fallback, pointer, keyboard, drag, pause/resume, touch and deferred rendering",
+    "PASS · live 08:00/20:00, tab resume, time boundaries, reset, 6 linked marks, portrait, motion preference, WebGL fallback, pointer, keyboard, drag, pause/resume, touch and a continuous XQ on direct links",
   );
 } finally {
   await browser.close();

@@ -18,9 +18,8 @@ if (typeof document === "undefined")
         if (!gl) return failed();
         canvas.addEventListener("webglcontextlost", failed);
         stage = createStage(canvas, gl);
-      } else if (data.kind === "resize") {
-        stage?.resize(...data.size);
       } else if (stage) {
+        if (data.size) stage.resize(...data.size);
         stage.draw(data.frame);
         self.postMessage("painted");
       }

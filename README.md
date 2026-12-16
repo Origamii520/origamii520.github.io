@@ -20,9 +20,11 @@ Use Node.js 22 with npm. Install with `npm ci` and start the development server 
 
 ### Interaction and appearance
 
-- XQ is an original procedural humanoid. Move a pointer or tap to direct its attention. Drag to rotate, press the arrow keys to turn, and use Home to reset the view. Three buttons trigger greeting, heart and bow gestures.
+- XQ is an original procedural humanoid. Its head and arms follow a pointer or touch across the portfolio. Drag horizontally on the home model or use the left and right arrow keys to turn it. XQ starts facing forward again 1.7 seconds after release. A new target or gesture also ends a manual turn. Home resets immediately. The three buttons trigger wave, heart and bow gestures.
+- Scrolling away from the hero moves that same model to the lower right. The flight path follows scroll position in both directions, with a different arc for a left corner. Drag the compact model to another corner or use the arrow keys. Tap it to wave. Home restores the default corner. The preferred corner lasts for the current page visit. Reduced motion and the pause control keep the static model in the hero.
 - `scripts/pack-start.mjs` renders the component tree to HTML, puts the hero styles first and embeds XQ's controller and WebGL 2 renderer immediately after the hero. The gallery accepts input while the rest of the page hydrates. Its three images have inline previews and responsive AVIF and WebP sources.
-- XQ uses a joint palette to transform its rigid parts in one mesh. A worker handles rendering on OffscreenCanvas when supported. The same module can render on the main thread, and static poses remain interactive with reduced motion or no WebGL. A slow frame budget lowers the drawing resolution. Leaving the hero stops its animation loop.
+- `src/robot/prime.ts` starts a single rendering worker while the remaining controller code arrives. XQ uses a joint palette to transform its rigid parts in one mesh. The same module can render on the main thread, and static poses remain interactive with reduced motion or no WebGL. The renderer changes the resolution and draws the next frame together. Once the compact model is still, it stops drawing until it receives input.
+- `src/robot/flight.ts` shares the robot's screen position with its gaze and arm targets. It checks nearby text, links, video and map controls when scrolling settles. Pointer movement and scrolling leave the original hero layout intact.
 - The light theme starts at 08:00 local time and the dark theme at 20:00. Open tabs switch at the next boundary. A manual change lasts until that boundary or a reload. Returning from sleep resynchronizes the clock. Keep the initializer in `index.html` aligned with `daylight` in `src/App.tsx`. Language choice persists when storage is enabled.
 - To refresh the social image, run `node scripts/share-card.mjs` against a local production preview and rebuild. The share card uses the approved portrait and a static XQ pose.
 
@@ -50,11 +52,13 @@ npm run build
 npm run verify
 npm run verify:startup
 npm run verify:profile
+npm run verify:xq
 npm run verify:map
 npm run verify:visual
 PORTFOLIO_BROWSER=webkit npm run verify
 PORTFOLIO_BROWSER=webkit npm run verify:startup
 PORTFOLIO_BROWSER=webkit npm run verify:profile
+PORTFOLIO_BROWSER=webkit npm run verify:xq
 PORTFOLIO_BROWSER=webkit npm run verify:map
 ```
 

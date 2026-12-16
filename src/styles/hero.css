@@ -122,6 +122,7 @@ nav a:hover::after {
 
 .hero {
   position: relative;
+  z-index: 4;
   isolation: isolate;
   overflow: clip;
 }
@@ -264,6 +265,7 @@ nav a:hover::after {
 }
 .companion {
   position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
@@ -310,16 +312,58 @@ nav a:hover::after {
   border-color: #68a4fa4a;
 }
 .robot-tap {
+  /* The scroll position is the clock. Never ease the transform twice. */
+  transition: none;
   display: block;
   position: relative;
   pointer-events: auto;
-  height: 94%;
-  width: 68%;
+  height: 84%;
+  width: 46%;
   border-radius: 38%;
   cursor: grab;
   user-select: none;
   outline-offset: 0;
   touch-action: pan-y pinch-zoom;
+}
+/* Keep a single layout box anchored over the grid. Only its transform
+   changes while scrolling, including at departure and landing. */
+.robot-tap[data-anchored] {
+  position: fixed;
+  left: var(--anchor-x);
+  top: var(--anchor-y);
+  z-index: 2;
+  width: calc(var(--studio-width) * 0.46);
+  height: calc(var(--studio-height) * 0.84);
+  will-change: transform;
+}
+.robot-tap[data-docked] {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.robot-tap[data-flying]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: calc(var(--studio-height) * 0.54);
+  height: calc(var(--studio-height) * 0.085);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, calc(var(--studio-height) * 0.32));
+  pointer-events: none;
+  opacity: var(--lift);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    #548aff55 8%,
+    #7ddcff33 47%,
+    #437afa8c 60%,
+    #edffffb8 63%,
+    #598fff26 67%,
+    transparent 72%
+  );
+}
+.robot-tap[data-flying] ~ .xq-hint {
+  visibility: hidden;
 }
 .robot-tap:active,
 .robot-tap.dragging {
@@ -330,8 +374,8 @@ nav a:hover::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 147.059%;
-  height: 106.383%;
+  width: 217.3913%;
+  height: 119.0476%;
   max-width: none;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -390,10 +434,15 @@ nav a:hover::after {
   color: var(--secondary);
   white-space: nowrap;
 }
-.tricks button[aria-pressed="true"],
-.tricks button:hover {
+.tricks button[aria-pressed="true"] {
   color: var(--accent);
   background: var(--hover);
+}
+@media (hover: hover) {
+  .tricks button:hover {
+    color: var(--accent);
+    background: var(--hover);
+  }
 }
 .tricks .icon-button {
   min-width: 38px;
@@ -401,6 +450,13 @@ nav a:hover::after {
 }
 .tricks .divider {
   margin-inline: 4px;
+}
+.tricks .xq-reset {
+  position: absolute;
+  left: 6px;
+}
+.xq-reset + .xq-name {
+  visibility: hidden;
 }
 @media (min-width: 1800px) {
   .landscape {
@@ -849,9 +905,6 @@ nav a:hover::after {
   .tricks button {
     padding-inline: 7px;
   }
-  .tricks:has(.icon-button + .icon-button) :is(.xq-name, .xq-name + .divider) {
-    display: none;
-  }
 }
 @media (max-width: 360px) {
   .tricks button {
@@ -875,8 +928,8 @@ nav a:hover::after {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 147.059%;
-  height: 106.383%;
+  width: 217.3913%;
+  height: 119.0476%;
   transform: translate(-50%, -50%);
   background: url("../images/xq-preview.webp") center / contain no-repeat;
   pointer-events: none;
