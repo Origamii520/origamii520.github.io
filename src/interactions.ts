@@ -326,5 +326,41 @@ function scrolling() {
   reduce.addEventListener("change", cancel);
 }
 
+// During a slow first load WebKit can change the fragment but wait for
+// images before scrolling. Keep the native URL, focus and history. Only
+// help a same-page link if the viewport stayed put after activation.
+function earlyLink(event: MouseEvent) {
+  if (
+    event.defaultPrevented ||
+    event.button ||
+    event.shiftKey ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    !(event.target instanceof Element)
+  )
+    return;
+  const link = event.target.closest<HTMLAnchorElement>(
+    'a[href^="#"]:not([target],[download])',
+  );
+  if (!link?.hash) return;
+  const hash = link.hash,
+    before = scrollY;
+  requestAnimationFrame(() => {
+    if (scrollY === before && location.hash === hash)
+      document
+        .getElementById(hash.slice(1))
+        ?.scrollIntoView({ block: "start" });
+  });
+}
+
+if (document.readyState !== "complete") {
+  window.addEventListener("click", earlyLink, { passive: true });
+  window.addEventListener(
+    "load",
+    () => window.removeEventListener("click", earlyLink),
+    { once: true },
+  );
+}
 scrolling();
 feedback(reduce);

@@ -272,6 +272,11 @@ try {
     await new Promise((done) => setTimeout(done, 650));
     await route.continue();
   });
+  const image = Promise.withResolvers();
+  await landscape.route(/\/hero-go2\.(avif|webp)$/, async (route) => {
+    await image.promise;
+    await route.continue();
+  });
   await landscape.goto(new URL("#contributions", home).href, {
     waitUntil: "domcontentloaded",
   });
@@ -296,8 +301,27 @@ try {
       "landscape fullscreen control must clear the dock",
     );
   }
-  await jump(landscape, 0);
-  await landscape.waitForSelector(".robot-tap:not([data-flying])");
+  // WebKit may update the fragment but defer movement until the load
+  // event. A reader can tap the brand while an image is still pending.
+  try {
+    assert.notEqual(
+      await landscape.evaluate(() => document.readyState),
+      "complete",
+    );
+    await landscape.locator("header .brand").click();
+    await landscape.waitForFunction(
+      () =>
+        location.hash === "#home" &&
+        scrollY < 1 &&
+        !document.querySelector(".robot-tap[data-flying]"),
+      undefined,
+      { timeout: 1900 },
+    );
+  } finally {
+    image.resolve();
+  }
+  await landscape.waitForLoadState("load");
+  assert.equal(await landscape.evaluate(() => scrollY), 0);
   assert.ok(
     await landscape.locator(".tricks").evaluate((panel) => {
       const r = panel.getBoundingClientRect();
@@ -311,7 +335,9 @@ try {
     "landscape gesture bar must be visible below XQ",
   );
   await landscape.close();
-  console.log("PASS · delayed map on direct landscape entry");
+  console.log(
+    "PASS · delayed map and immediate return with a pending image in landscape",
+  );
   for (const mobile of [false, true]) {
     const { page, tap, log } = await open(mobile);
     await flightPath(tap);
